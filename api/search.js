@@ -90,7 +90,7 @@ async function hn(q) {
 }
 
 async function guides(q) {
-  const STOP = /\b(tutorials?|beginners?|for|learn(ing)?|guides?|introduction|intro|basics|how|to|the|a|an|course)\b/gi;
+  const STOP = /\b(tutorials?|beginners?|for|guides?|introduction|intro|basics|how|to|the|a|an|course)\b/gi;
   const core = q.replace(STOP, ' ').replace(/\s+/g, ' ').trim() || q;
   const words = core.toLowerCase().split(' ').filter((w) => w.length > 2);
   const d = await getJSON('https://en.wikipedia.org/w/rest.php/v1/search/page?limit=5&q=' + encodeURIComponent(core));
@@ -100,7 +100,7 @@ async function guides(q) {
     .filter((p) => {
       const t = (p.title + ' ' + (p.description || '')).toLowerCase();
       const hits = words.filter((w) => t.includes(w)).length;
-      return hits && !OFF.test(t) && (hits === words.length || TECH.test(t));
+      return hits && !OFF.test(t) && (hits === words.length || (words.length > 2 && hits >= words.length - 1 && TECH.test(t)));
     })
     .sort((a, b) => (TECH.test(b.title + ' ' + (b.description || '')) ? 1 : 0) - (TECH.test(a.title + ' ' + (a.description || '')) ? 1 : 0))
     .slice(0, 3);
