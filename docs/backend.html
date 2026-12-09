@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>KnowAhead backend</title>
+<meta name="claude:search" content="An architecture chart of the KnowAhead learning app's backend: a browser page, a CDN cache, four serverless functions, six free public sources and the Gemini model, with labelled arrows. Below it, measured timings for one search, a table of every endpoint and the ranking formula. Styled like a metro map with coloured lines." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet" />
+<style>
+/* VOICE: an engineer's one-page explainer, plain and exact.
+   IDEA: a metro map of the backend, matching the app's own transit look.
+   PICTURE: one large labelled diagram of every hop a request takes.
+   COLOUR and TYPE: white, black ink, blue for live sources, amber for AI, green for cache; Figtree.
+   LAYOUT: title, the diagram full width, then timings, endpoint table and the ranking rule. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#121417,#eef1f4);--muted:light-dark(#5b626b,#a3acb6);--rule:light-dark(#e3e6ea,#262c35);--soft:light-dark(#f4f6f8,#161b22);
+  --blue:#0a5cff;--amber:#ffb400;--green:#00a05a;--red:#e6261f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Figtree',system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.6vw,50px);line-height:1.05;font-weight:800;margin:0;text-wrap:balance;letter-spacing:-.02em}
+h2{font-size:26px;line-height:1.15;font-weight:800;margin:0 0 6px}
+.lede{color:var(--muted);max-width:68ch;margin:12px 0 0;font-size:17px}
+.sub{color:var(--muted);margin:0 0 18px;max-width:70ch}
+figure{margin:28px 0 0}
+.diagram{width:100%;height:auto;display:block;color:var(--ink)}
+.diagram text{font:600 13px 'Figtree',sans-serif;fill:currentColor}
+.diagram .t{font-weight:800;font-size:15px}
+.diagram .m{fill:var(--muted);font-weight:400;font-size:12px}
+figcaption{color:var(--muted);font-size:15px;margin-top:10px;max-width:80ch}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:12px;font-size:15px}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.legend i{width:26px;height:6px;border-radius:3px;display:inline-block}
+.rows{display:grid;gap:8px;max-width:900px}
+.row{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 64px;gap:12px;align-items:center;font-size:15px}
+.track{height:16px;background:var(--soft);border-radius:8px;overflow:hidden}
+.track b{display:block;height:100%;border-radius:8px}
+.row .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.note{font-size:14px;color:var(--muted);margin-top:10px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:800;border-bottom:2px solid var(--ink)}
+td code,p code{font-size:14px;background:var(--soft);padding:1px 5px;border-radius:4px}
+.formula{font-size:clamp(17px,2.2vw,21px);font-weight:600;padding:18px 20px;background:var(--soft);border-left:6px solid var(--blue);border-radius:0 10px 10px 0;margin:10px 0 14px;max-width:900px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+ul{margin:8px 0 0;padding-left:20px}li{margin:4px 0}
+.scroll{overflow-x:auto}
+@media(max-width:760px){.grid2{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:minmax(0,120px) minmax(0,1fr) 56px;font-size:14px}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:800}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<section class="band">
+  <h1>How KnowAhead's backend works</h1>
+  <p class="lede">One page in the browser, four small serverless functions on Vercel, six free public sources and one AI model. There is no database: sources are fetched live, answers are cached for a day, and each learner's progress stays in their own browser.</p>
+
+  <figure>
+    <svg class="diagram" viewBox="0 0 1100 600" role="img" aria-label="The browser calls four functions through Vercel's cache. Search fetches six public sources in parallel. Route reuses search and sends the best fourteen results to Gemini. Ask and Explain send sources to Gemini directly.">
+      <defs>
+        <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker>
+        <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#0a5cff"/></marker>
+        <marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#ffb400"/></marker>
+      </defs>
+
+      <!-- browser -->
+      <rect x="20" y="200" width="200" height="130" rx="14" fill="none" stroke="currentColor" stroke-width="3"/>
+      <text class="t" x="40" y="232">Browser</text>
+      <text class="m" x="40" y="254">index.html, one page</text>
+      <text class="m" x="40" y="274">Overview, Sources,</text>
+      <text class="m" x="40" y="292">Route, Quiz, My routes</text>
+      <rect x="20" y="370" width="200" height="74" rx="14" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="6 5"/>
+      <text class="t" x="40" y="400">localStorage</text>
+      <text class="m" x="40" y="422">routes, ticks, quiz, chat</text>
+      <line x1="120" y1="330" x2="120" y2="366" stroke="currentColor" stroke-width="2" marker-end="url(#a)"/>
+      <text class="m" x="128" y="354">saves</text>
+
+      <!-- cdn -->
+      <rect x="268" y="40" width="44" height="290" rx="22" fill="#00a05a" opacity=".9"/>
+      <text x="290" y="185" text-anchor="middle" transform="rotate(-90 290 185)" style="fill:#fff;font-weight:800">Vercel cache, 1 day</text>
+
+      <!-- browser to functions -->
+      <path d="M220 230 H268" stroke="currentColor" stroke-width="3" fill="none"/>
+      <path d="M220 265 H268" stroke="currentColor" stroke-width="3" fill="none"/>
+      <path d="M220 300 C240 300 240 392 270 392 H426" stroke="currentColor" stroke-width="3" fill="none"/>
+      <path d="M220 318 C232 318 232 488 262 488 H426" stroke="currentColor" stroke-width="3" fill="none"/>
+      <polyline points="312,98 426,98" stroke="currentColor" stroke-width="3" fill="none" marker-end="url(#a)"/>
+      <polyline points="312,236 426,236" stroke="currentColor" stroke-width="3" fill="none" marker-end="url(#a)"/>
+      <line x1="420" y1="392" x2="426" y2="392" stroke="currentColor" stroke-width="3" marker-end="url(#a)"/>
+      <line x1="420" y1="488" x2="426" y2="488" stroke="currentColor" stroke-width="3" marker-end="url(#a)"/>
+      <text class="m" x="318" y="86">GET ×6, one</text><text class="m" x="318" y="122">per source</text>
+      <text class="m" x="318" y="226">GET topic</text><text class="m" x="318" y="258">and goal</text>
+      <text class="m" x="300" y="382">POST question</text>
+      <text class="m" x="290" y="478">POST one source</text>
+
+      <!-- functions -->
+      <g fill="none" stroke="currentColor" stroke-width="3">
+        <rect x="430" y="60" width="210" height="76" rx="12"/>
+        <rect x="430" y="198" width="210" height="76" rx="12"/>
+        <rect x="430" y="354" width="210" height="76" rx="12"/>
+        <rect x="430" y="450" width="210" height="76" rx="12"/>
+      </g>
+      <text class="t" x="448" y="92">/api/search</text><text class="m" x="448" y="114">score, filter, rank</text>
+      <text class="t" x="448" y="230">/api/path</text><text class="m" x="448" y="252">overview, route, quiz</text>
+      <text class="t" x="448" y="386">/api/ask</text><text class="m" x="448" y="408">tutor with citations</text>
+      <text class="t" x="448" y="482">/api/explain</text><text class="m" x="448" y="504">one source's worth</text>
+
+      <!-- path reuses search -->
+      <path d="M535 198 V140" stroke="currentColor" stroke-width="2" stroke-dasharray="6 5" fill="none" marker-end="url(#a)"/>
+      <text class="m" x="544" y="174">reuses searchAll()</text>
+
+      <!-- sources -->
+      <rect x="760" y="20" width="320" height="230" rx="14" fill="none" stroke="#0a5cff" stroke-width="3"/>
+      <text class="t" x="780" y="50">Six free public sources</text>
+      <g class="m">
+        <text class="m" x="780" y="80">Wikipedia</text><text class="m" x="930" y="80">concept guides</text>
+        <text class="m" x="780" y="106">GitHub</text><text class="m" x="930" y="106">code</text>
+        <text class="m" x="780" y="132">DEV</text><text class="m" x="930" y="132">blog posts</text>
+        <text class="m" x="780" y="158">Hacker News</text><text class="m" x="930" y="158">discussions</text>
+        <text class="m" x="780" y="184">arXiv</text><text class="m" x="930" y="184">research preprints</text>
+        <text class="m" x="780" y="210">Crossref</text><text class="m" x="930" y="210">published papers</text>
+      </g>
+      <path d="M640 98 H756" stroke="#0a5cff" stroke-width="4" fill="none" marker-end="url(#ab)"/>
+      <text class="m" x="650" y="88">in parallel, 9 s max</text>
+
+      <!-- gemini -->
+      <rect x="760" y="330" width="320" height="150" rx="14" fill="none" stroke="#ffb400" stroke-width="3"/>
+      <text class="t" x="780" y="362">Gemini Flash-Lite</text>
+      <text class="m" x="780" y="386">free personal key</text>
+      <text class="m" x="780" y="408">answers only from the given sources</text>
+      <text class="m" x="780" y="430">JSON out, escaped before display</text>
+      <text class="m" x="780" y="452">retry once, 400 calls per instance cap</text>
+      <path d="M640 236 C700 236 680 360 756 360" stroke="#ffb400" stroke-width="4" fill="none" marker-end="url(#aa)"/>
+      <path d="M640 392 H756" stroke="#ffb400" stroke-width="4" fill="none" marker-end="url(#aa)"/>
+      <path d="M640 488 C700 488 680 450 756 450" stroke="#ffb400" stroke-width="4" fill="none" marker-end="url(#aa)"/>
+      <text class="m" x="650" y="290">top 14 sources</text>
+      <text class="m" x="650" y="382">top 12 sources</text>
+      <text class="m" x="650" y="530">title + summary</text>
+
+      <text class="m" x="20" y="580">Search and route answers pass through the cache; ask and explain are different every time, so they go straight to the function.</text>
+    </svg>
+    <figcaption>Every hop a request takes. The page talks only to its own four functions; the functions talk to the outside world.</figcaption>
+    <div class="legend" aria-hidden="true"><span><i style="background:var(--blue)"></i>live source fetch</span><span><i style="background:var(--amber)"></i>AI call</span><span><i style="background:var(--green)"></i>cache</span><span><i style="background:var(--ink)"></i>page to function</span></div>
+  </figure>
+</section>
+
+<section class="band">
+  <h2>One new search, second by second</h2>
+  <p class="sub">All calls start at the same moment; cards appear as each source answers. Measured on the live site, 9 Dec 2026, topic "machine learning" and "deep learning".</p>
+  <div class="rows" id="timing"></div>
+  <p class="note">A topic someone opened in the last day comes from the cache in about 0.2 s, including the whole route and quiz.</p>
+</section>
+
+<section class="band">
+  <h2>The four endpoints</h2>
+  <p class="sub">All are Node functions in the <code>api/</code> folder of the repo.</p>
+  <div class="scroll">
+  <table class="stack">
+    <thead><tr><th>Endpoint</th><th>Gets</th><th>Does</th><th>Returns</th><th>Cached</th></tr></thead>
+    <tbody id="eps"></tbody>
+  </table>
+  </div>
+</section>
+
+<section class="band">
+  <h2>How results are ranked</h2>
+  <div class="formula">score = 3 × relevance + 1.2 × goal rank + 0.4 × popularity + 0.5 if it has a description (−1 if not)</div>
+  <div class="grid2">
+    <div>
+      <ul>
+        <li><b>Relevance</b>: share of the topic's words found in the title and summary, 0 to 1.</li>
+        <li><b>Goal rank</b>: 6 for the source that suits your goal best, down to 1. "Understand it" favours Wikipedia, "Build with it" GitHub, "Read the research" arXiv.</li>
+        <li><b>Popularity</b>: log10 of stars, citations, points or reactions.</li>
+      </ul>
+    </div>
+    <div>
+      <ul>
+        <li>Results with relevance 0 are dropped.</li>
+        <li>The route, tutor and "Start with these" use only results with relevance 0.5 or more.</li>
+        <li>Wikipedia pages must match every word of the topic and are skipped if they are a song, film, band or similar.</li>
+        <li>Results with no description are grouped as "details limited", never dressed up.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const T = [
+    ['DEV blogs', .01, 'var(--blue)'], ['Wikipedia', .19, 'var(--blue)'], ['GitHub', .40, 'var(--blue)'],
+    ['arXiv', 1.25, 'var(--blue)'], ['Hacker News', 2.39, 'var(--blue)'], ['Crossref', 5.74, 'var(--blue)'],
+    ['Route + quiz (AI)', 8.2, 'var(--amber)'], ['Route, cached', .21, 'var(--green)'],
+  ];
+  const max = 8.2;
+  document.getElementById('timing').innerHTML = T.map(([n, s, c]) =>
+    `<div class="row"><span>${esc(n)}</span><div class="track"><b style="width:${Math.max(1.2, s / max * 100)}%;background:${c}"></b></div><span class="v">${s < 1 ? s.toFixed(2) : s.toFixed(1)} s</span></div>`).join('');
+
+  const E = [
+    ['GET /api/search', 'topic, goal, which sources', 'Calls the chosen sources in parallel, scores, filters and sorts the results', 'Up to 30 results with title, summary, link, kind, level and reason it fits', 'Yes, 1 day'],
+    ['GET /api/path', 'topic, goal', 'Runs the same search, keeps the best 14, asks Gemini once', 'Overview, 4 key terms, 4-stop route with tasks, 3 starter questions, 5-question quiz', 'Yes, 1 day'],
+    ['POST /api/ask', 'topic, question, top 12 sources', 'Asks Gemini to answer in under 110 words from those sources', 'Answer with [n] source numbers, a follow-up question', 'No'],
+    ['POST /api/explain', 'one source, goal', 'Asks Gemini what this one source is worth for the goal', 'Covers, what you gain, watch out for, how to use it, fit score 1 to 10', 'No'],
+  ];
+  document.getElementById('eps').innerHTML = E.map(r => '<tr>' + r.map((c, i) => `<td>${i === 0 ? '<code>' + esc(c) + '</code>' : esc(c)}</td>`).join('') + '</tr>').join('');
+}
+</script>
+</body>
+</html>
