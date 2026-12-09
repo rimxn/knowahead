@@ -97,7 +97,11 @@ async function guides(q) {
   const OFF = /(song|album|film|band|comed|novel|television|tv series|genus|species|snake|surname|given name|disambiguation|footballer|singer|rapper|video game|troupe)/i;
   const TECH = /(software|programming|computing|computer|algorithm|learning|data|network|framework|library|language|protocol|database|model|engineering|web|cloud)/i;
   const pages = (d.pages || [])
-    .filter((p) => words.some((w) => (p.title + ' ' + (p.description || '')).toLowerCase().includes(w)) && !OFF.test(p.description || ''))
+    .filter((p) => {
+      const t = (p.title + ' ' + (p.description || '')).toLowerCase();
+      const hits = words.filter((w) => t.includes(w)).length;
+      return hits && !OFF.test(t) && (hits === words.length || TECH.test(t));
+    })
     .sort((a, b) => (TECH.test(b.title + ' ' + (b.description || '')) ? 1 : 0) - (TECH.test(a.title + ' ' + (a.description || '')) ? 1 : 0))
     .slice(0, 3);
   if (!pages.length) return [];
