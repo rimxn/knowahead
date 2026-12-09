@@ -2,297 +2,598 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>KnowAhead — Learn anything, in the right order</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>KnowAhead: map a route through anything you want to learn</title>
+<meta name="description" content="Type a topic. KnowAhead searches GitHub, arXiv, Crossref, Hacker News, Wikipedia and DEV live, explains each source, and maps a learning route with a quiz at the end." />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-<script src="https://cdn.tailwindcss.com"></script>
-<script>
-tailwind.config = { theme: { extend: { fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }, colors: { brand: { DEFAULT: '#5B3FF0', dark: '#4A2FD8', soft: '#EFEBFF' } } } } };
-</script>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
 <style>
-  body { -webkit-font-smoothing: antialiased; }
-  .clamp3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-  .shimmer { background: linear-gradient(90deg, #f1f0f7 0%, #e7e4f5 50%, #f1f0f7 100%); background-size: 200% 100%; animation: sh 1.2s infinite; border-radius: 10px; }
-  @keyframes sh { from { background-position: 200% 0; } to { background-position: -200% 0; } }
-  .fade-in { animation: fi .35s ease both; }
-  @keyframes fi { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-  .goal-btn[aria-pressed="true"] { background: #5B3FF0; color: #fff; border-color: #5B3FF0; }
-  .chip[aria-pressed="true"] { background: #1f1b2e; color: #fff; border-color: #1f1b2e; }
-  @media (prefers-reduced-motion: reduce) { .fade-in, .shimmer { animation: none; } }
+:root {
+  --bg: #EEF2F3; --paper: #FFFFFF; --ink: #17242C; --muted: #566771; --rule: #D3DCDF; --soft: #F6F8F9;
+  --blue: #1F5FFF; --guide: #00A06B; --code: #1F5FFF; --research: #8A3FFC; --blog: #D99A00; --discussion: #E5484D;
+  --ok: #00A06B; --bad: #D93A3F;
+  --r-lg: 18px; --r-md: 12px; --r-sm: 8px;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.55 'Overpass', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; border-radius: 6px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 22px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* top bar */
+.bar { position: sticky; top: 0; z-index: 20; background: rgba(238,242,243,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--rule); }
+.bar .wrap { display: flex; align-items: center; gap: 18px; height: 62px; }
+.logo { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 20px; letter-spacing: -.02em; text-decoration: none; }
+.logo svg { display: block; }
+.bar-search { flex: 1; max-width: 460px; display: none; }
+.bar-search.on { display: flex; }
+.bar-search input { flex: 1; border: 1px solid var(--rule); background: var(--paper); border-radius: 999px; padding: 9px 16px; outline: none; }
+.bar-search input:focus { border-color: var(--blue); }
+.bar nav { margin-left: auto; display: flex; gap: 6px; }
+.nav-link { white-space: nowrap; text-decoration: none; font-weight: 700; font-size: 15px; padding: 8px 14px; border-radius: 999px; }
+.nav-link:hover { background: var(--paper); }
+.nav-link[aria-current="page"] { background: var(--ink); color: #fff; }
+.count { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: var(--blue); color: #fff; font-size: 12px; text-align: center; }
+
+/* buttons */
+.btn { display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 999px; padding: 12px 22px; font-weight: 800; text-decoration: none; background: var(--ink); color: #fff; }
+.btn:hover { background: #24384A; }
+.btn.blue { background: var(--blue); }
+.btn.blue:hover { background: #164ad1; }
+.btn.ghost { background: transparent; color: var(--ink); border: 1.5px solid var(--rule); }
+.btn.ghost:hover { border-color: var(--ink); }
+.btn.small { padding: 7px 14px; font-size: 14px; }
+.btn[disabled] { opacity: .5; cursor: default; }
+
+/* home */
+.home { padding: 64px 0 80px; }
+.home h1 { font-size: clamp(44px, 7.4vw, 92px); line-height: .95; letter-spacing: -.045em; font-weight: 900; margin: 0; max-width: 11ch; }
+.home .lede { font-size: 19px; color: var(--muted); max-width: 52ch; margin: 22px 0 0; }
+.hero-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 40px; align-items: center; }
+.hero-map { width: 100%; height: auto; }
+.hero-map path { fill: none; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+.hero-map .draw { stroke-dasharray: 900; stroke-dashoffset: 900; animation: draw 1.6s cubic-bezier(.6,.1,.2,1) forwards; }
+.hero-map text { font: 700 13px 'Overpass', sans-serif; fill: var(--muted); }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.big-search { margin-top: 34px; display: flex; gap: 8px; background: var(--paper); border: 2px solid var(--ink); border-radius: 999px; padding: 6px; max-width: 640px; }
+.big-search input { flex: 1; border: 0; outline: none; background: transparent; padding: 10px 18px; font-size: 18px; min-width: 0; }
+.goal-pick { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.goal-pick legend { float: left; margin-right: 8px; color: var(--muted); font-weight: 600; }
+.goal-pick fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.goal-opt input { position: absolute; opacity: 0; }
+.goal-opt span { display: inline-block; padding: 8px 16px; border-radius: 999px; border: 1.5px solid var(--rule); background: var(--paper); font-weight: 700; font-size: 15px; }
+.goal-opt input:checked + span { background: var(--ink); border-color: var(--ink); color: #fff; }
+.goal-opt input:focus-visible + span { outline: 3px solid var(--blue); outline-offset: 2px; }
+.popular { margin-top: 26px; color: var(--muted); font-size: 15px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.popular button { border: 0; background: none; padding: 4px 2px; font-weight: 700; color: var(--ink); text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 4px; text-decoration-thickness: 2px; }
+.popular button:hover { text-decoration-color: var(--blue); }
+.section-h { font-size: 26px; font-weight: 900; letter-spacing: -.02em; margin: 0 0 14px; }
+.recent { margin-top: 64px; }
+
+/* route rows (library + home) */
+.route-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.route-row { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center; background: var(--paper); border: 1px solid var(--rule); border-radius: var(--r-md); padding: 16px 18px; }
+.route-row a.title { font-weight: 800; font-size: 19px; text-decoration: none; text-transform: capitalize; }
+.route-row a.title:hover { color: var(--blue); }
+.route-row .sub { color: var(--muted); font-size: 14px; }
+.mini-line { display: flex; align-items: center; margin-top: 8px; }
+.mini-line i { width: 12px; height: 12px; border-radius: 50%; border: 3px solid var(--ink); background: var(--paper); }
+.mini-line i.done { background: var(--ink); }
+.mini-line b { width: 26px; height: 3px; background: var(--ink); }
+
+/* topic header + station nav */
+.topic-head { padding: 34px 0 8px; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.topic-head h1 { margin: 0; font-size: clamp(32px, 5vw, 56px); line-height: 1; font-weight: 900; letter-spacing: -.035em; text-transform: capitalize; }
+.topic-head .meta { color: var(--muted); margin-top: 10px; font-size: 15px; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.live-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); display: inline-block; margin-right: 6px; }
+.live-dot.wait { background: var(--blog); animation: pulse 1s infinite alternate; }
+@keyframes pulse { to { opacity: .3; } }
+.topic-tools { display: flex; gap: 8px; align-items: center; }
+.topic-tools select { border: 1.5px solid var(--rule); background: var(--paper); border-radius: 999px; padding: 8px 14px; font-weight: 700; }
+
+.stations { margin: 26px 0 30px; position: relative; display: grid; grid-template-columns: repeat(4, 1fr); }
+.stations::before { content: ''; position: absolute; left: 12.5%; right: 12.5%; top: 17px; height: 6px; background: var(--ink); border-radius: 3px; }
+.station { position: relative; background: none; border: 0; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; text-decoration: none; }
+.station .dot { width: 40px; height: 40px; border-radius: 50%; background: var(--paper); border: 6px solid var(--ink); display: grid; place-items: center; font-weight: 900; font-size: 15px; transition: transform .2s; }
+.station .name { font-weight: 800; font-size: 16px; }
+.station .hint { font-size: 13px; color: var(--muted); margin-top: -6px; }
+.station:hover .dot { transform: scale(1.08); }
+.station[aria-current="page"] .dot { background: var(--blue); border-color: var(--blue); color: #fff; box-shadow: 0 0 0 6px rgba(31,95,255,.18); }
+.station[aria-current="page"] .name { color: var(--blue); }
+.station.done .dot { background: var(--ink); color: #fff; }
+
+.panel { background: var(--paper); border: 1px solid var(--rule); border-radius: var(--r-lg); padding: 28px; }
+.pager { display: flex; justify-content: space-between; gap: 12px; margin: 26px 0 70px; }
+
+/* overview */
+.ov-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 22px; align-items: start; }
+.ov-text { font-size: 20px; line-height: 1.6; margin: 0; max-width: 62ch; }
+.goal-line { margin-top: 18px; padding: 14px 16px; border-left: 5px solid var(--blue); background: var(--soft); border-radius: 0 var(--r-sm) var(--r-sm) 0; font-weight: 600; }
+.terms { margin: 22px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.terms div { padding: 14px; border: 1px solid var(--rule); border-radius: var(--r-md); }
+.terms dt { font-weight: 800; }
+.terms dd { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+.picks { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.pick { display: grid; grid-template-columns: 6px 1fr; gap: 14px; padding: 14px 14px 14px 0; border-bottom: 1px solid var(--rule); }
+.pick:last-child { border-bottom: 0; }
+.pick .bar6 { border-radius: 3px; }
+.pick a { font-weight: 800; text-decoration: none; }
+.pick a:hover { color: var(--blue); }
+.pick p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+
+/* sources */
+.legend { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.legend button { display: inline-flex; align-items: center; gap: 8px; border: 1.5px solid var(--rule); background: var(--paper); border-radius: 999px; padding: 7px 14px; font-weight: 700; font-size: 15px; }
+.legend button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: #fff; }
+.legend .sw { width: 14px; height: 6px; border-radius: 3px; }
+.legend .n { opacity: .6; font-weight: 600; }
+.src-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.src { position: relative; background: var(--paper); border: 1px solid var(--rule); border-radius: var(--r-md); padding: 18px 20px 18px 28px; }
+.src::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 7px; border-radius: var(--r-md) 0 0 var(--r-md); background: var(--c); }
+.src .from { font-size: 14px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.src .from strong { color: var(--c); }
+.tag { font-size: 13px; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: var(--soft); color: var(--ink); }
+.tag.top { background: #E3F6EE; color: #00714C; }
+.src h3 { margin: 6px 0 4px; font-size: 19px; line-height: 1.3; font-weight: 800; }
+.src h3 a { text-decoration: none; }
+.src h3 a:hover { color: var(--blue); }
+.src .sum { margin: 0; color: #33444E; font-size: 15px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; max-width: 78ch; }
+.src .why { margin: 8px 0 0; font-size: 15px; }
+.src .why b { color: var(--blue); }
+.src .acts { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+.explain { margin-top: 14px; padding: 16px; border-radius: var(--r-md); background: var(--soft); display: grid; grid-template-columns: 1fr 1fr; gap: 12px 22px; }
+.explain .head { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 10px; font-weight: 800; }
+.explain h4 { margin: 0; font-size: 14px; font-weight: 800; }
+.explain p { margin: 2px 0 0; font-size: 15px; }
+.fit { display: inline-flex; gap: 3px; vertical-align: middle; }
+.fit i { width: 8px; height: 14px; border-radius: 2px; background: var(--rule); }
+.fit i.on { background: var(--blue); }
+
+/* route */
+.route-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center; margin-bottom: 8px; }
+.route-top p { margin: 0; font-size: 18px; max-width: 60ch; }
+.progress { height: 10px; border-radius: 5px; background: var(--soft); border: 1px solid var(--rule); overflow: hidden; margin: 14px 0 6px; }
+.progress div { height: 100%; background: var(--ok); transition: width .5s; }
+.route { list-style: none; margin: 26px 0 0; padding: 0; position: relative; }
+.route::before { content: ''; position: absolute; left: 21px; top: 10px; bottom: 10px; width: 8px; border-radius: 4px; background: var(--ink); }
+.stop { position: relative; display: grid; grid-template-columns: 50px 1fr; gap: 18px; padding-bottom: 30px; }
+.stop:last-child { padding-bottom: 0; }
+.stop .knob { position: relative; z-index: 1; width: 50px; height: 50px; border-radius: 50%; background: var(--paper); border: 8px solid var(--ink); display: grid; place-items: center; font-weight: 900; }
+.stop.done .knob { background: var(--ok); border-color: var(--ok); color: #fff; }
+.stop h3 { margin: 6px 0 2px; font-size: 21px; font-weight: 900; letter-spacing: -.01em; }
+.stop .why { margin: 0; color: var(--muted); max-width: 66ch; }
+.task { margin: 12px 0 0; padding: 14px 16px; border-radius: var(--r-md); border: 1.5px dashed var(--rule); max-width: 66ch; }
+.task b { display: block; font-size: 14px; }
+.stop .use { margin-top: 10px; font-size: 15px; }
+.stop .use a { font-weight: 700; color: var(--blue); }
+.stop .acts { margin-top: 12px; }
+.finish { margin-top: 26px; padding: 18px; border-radius: var(--r-md); background: #E3F6EE; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; font-weight: 700; }
+
+/* quiz */
+.quiz { max-width: 720px; margin: 0 auto; }
+.quiz .count-line { color: var(--muted); font-weight: 700; }
+.quiz h2 { font-size: 26px; line-height: 1.25; margin: 8px 0 18px; font-weight: 900; letter-spacing: -.015em; }
+.opts { display: grid; gap: 10px; }
+.opt { text-align: left; border: 2px solid var(--rule); background: var(--paper); border-radius: var(--r-md); padding: 14px 16px; font-size: 17px; font-weight: 600; display: flex; gap: 12px; align-items: baseline; }
+.opt:hover:not([disabled]) { border-color: var(--ink); }
+.opt .k { font-weight: 900; color: var(--muted); }
+.opt.right { border-color: var(--ok); background: #E3F6EE; }
+.opt.wrong { border-color: var(--bad); background: #FCE8E9; }
+.opt[disabled] { cursor: default; }
+.feedback { margin-top: 14px; font-weight: 600; }
+.feedback.ok { color: #00714C; } .feedback.no { color: var(--bad); }
+.score-big { font-size: 84px; font-weight: 900; letter-spacing: -.04em; line-height: 1; margin: 6px 0; }
+
+/* states */
+.skel { background: linear-gradient(90deg, #EEF2F3, #E2E9EC, #EEF2F3); background-size: 200% 100%; animation: sk 1.2s infinite; border-radius: var(--r-md); }
+@keyframes sk { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.empty { text-align: center; padding: 40px 20px; color: var(--muted); }
+.empty strong { display: block; color: var(--ink); font-size: 20px; margin-bottom: 6px; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); opacity: 0; background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 999px; font-weight: 700; transition: .25s; z-index: 50; pointer-events: none; }
+.toast.on { opacity: 1; transform: translateX(-50%); }
+footer { border-top: 1px solid var(--rule); padding: 22px 0 30px; color: var(--muted); font-size: 14px; }
+
+@media (max-width: 860px) {
+  .hero-grid, .ov-grid { grid-template-columns: 1fr; }
+  .hero-map { max-width: 420px; }
+  .terms, .explain { grid-template-columns: 1fr; }
+  .bar-search { display: none !important; }
+  .station .hint { display: none; }
+  .station .name { font-size: 14px; }
+  .panel { padding: 20px; }
+  .logo { font-size: 17px; } .bar nav { gap: 0; } .nav-link { padding: 8px 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .hero-map .draw { stroke-dashoffset: 0; }
+}
 </style>
 </head>
-<body class="bg-[#FAFAFC] text-[#1f1b2e] font-sans">
+<body>
 
-<!-- Header -->
-<header class="sticky top-0 z-30 bg-white/85 backdrop-blur border-b border-black/5">
-  <div class="max-w-6xl mx-auto px-5 h-14 flex items-center justify-between">
-    <a href="/" class="flex items-center gap-2 font-extrabold text-lg tracking-tight">
-      <span class="w-7 h-7 rounded-lg bg-brand text-white grid place-items-center text-sm">K</span>KnowAhead
+<header class="bar">
+  <div class="wrap">
+    <a class="logo" href="#/" aria-label="KnowAhead home">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M3 22 L12 22 L20 8 L27 8" fill="none" stroke="#17242C" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="4" cy="22" r="3.5" fill="#fff" stroke="#17242C" stroke-width="2.5"/><circle cx="26" cy="8" r="3.5" fill="#1F5FFF"/></svg>
+      KnowAhead
     </a>
-    <nav class="flex items-center gap-5 text-sm text-[#6b6880]">
-      <a href="#how" class="hover:text-[#1f1b2e]">How it works</a>
-      <a href="/classic.html" class="hover:text-[#1f1b2e]">Classic view</a>
+    <form class="bar-search" id="bar-search" role="search">
+      <label class="sr" for="bar-q">Search a new topic</label>
+      <input id="bar-q" placeholder="Search a new topic" autocomplete="off" />
+    </form>
+    <nav aria-label="Main">
+      <a class="nav-link" href="#/" data-nav="home">Home</a>
+      <a class="nav-link" href="#/routes" data-nav="routes">My routes<span class="count" id="route-count">0</span></a>
     </nav>
   </div>
 </header>
 
-<!-- Hero -->
-<section id="hero" class="max-w-3xl mx-auto px-5 pt-16 pb-10 text-center">
-  <p class="inline-block text-xs font-semibold text-brand bg-brand-soft px-3 py-1 rounded-full mb-5">Live from GitHub · arXiv · Crossref · Hacker News · Wikipedia · DEV</p>
-  <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight leading-[1.1]">Learn anything.<br /><span class="text-brand">The right sources, in the right order.</span></h1>
-  <p class="mt-4 text-[#6b6880] text-base sm:text-lg">Type a topic. KnowAhead searches six sources live, explains what each one is worth, and builds you a learning path with a quick check at the end.</p>
+<main id="app" class="wrap" tabindex="-1"></main>
 
-  <form id="search-form" class="mt-8 flex gap-2 bg-white p-2 rounded-2xl shadow-[0_8px_30px_rgba(31,27,46,0.08)] border border-black/5">
-    <input id="q" autocomplete="off" placeholder="What do you want to learn? e.g. retrieval augmented generation" class="flex-1 px-4 py-3 text-base outline-none bg-transparent" />
-    <button class="px-6 py-3 rounded-xl bg-brand hover:bg-brand-dark text-white font-semibold transition-colors">Search</button>
-  </form>
-
-  <div class="mt-5 flex flex-wrap justify-center items-center gap-2 text-sm">
-    <span class="text-[#6b6880] mr-1">My goal:</span>
-    <button type="button" class="goal-btn px-3.5 py-1.5 rounded-full border border-black/10 bg-white font-medium" data-goal="basics" aria-pressed="true">Understand the basics</button>
-    <button type="button" class="goal-btn px-3.5 py-1.5 rounded-full border border-black/10 bg-white font-medium" data-goal="practical" aria-pressed="false">Build projects</button>
-    <button type="button" class="goal-btn px-3.5 py-1.5 rounded-full border border-black/10 bg-white font-medium" data-goal="research" aria-pressed="false">Explore research</button>
-  </div>
-
-  <div class="mt-4 flex flex-wrap justify-center gap-2 text-sm text-[#6b6880]">
-    <span>Try:</span>
-    <button type="button" class="try underline decoration-dotted hover:text-brand">retrieval augmented generation</button>
-    <button type="button" class="try underline decoration-dotted hover:text-brand">python programming</button>
-    <button type="button" class="try underline decoration-dotted hover:text-brand">kubernetes</button>
-    <button type="button" class="try underline decoration-dotted hover:text-brand">react hooks</button>
-  </div>
-</section>
-
-<!-- How it works -->
-<section id="how" class="max-w-5xl mx-auto px-5 pb-12">
-  <ol class="grid grid-cols-2 md:grid-cols-4 gap-3 text-left">
-    <li class="bg-white rounded-2xl p-4 border border-black/5"><p class="text-brand font-bold text-sm">1 · Discover</p><p class="text-sm text-[#6b6880] mt-1">Live search across six sources at once.</p></li>
-    <li class="bg-white rounded-2xl p-4 border border-black/5"><p class="text-brand font-bold text-sm">2 · Understand</p><p class="text-sm text-[#6b6880] mt-1">AI explains what each source covers, and what it lacks.</p></li>
-    <li class="bg-white rounded-2xl p-4 border border-black/5"><p class="text-brand font-bold text-sm">3 · Practice</p><p class="text-sm text-[#6b6880] mt-1">A 4-step path, each step with a hands-on task.</p></li>
-    <li class="bg-white rounded-2xl p-4 border border-black/5"><p class="text-brand font-bold text-sm">4 · Check & track</p><p class="text-sm text-[#6b6880] mt-1">A quick quiz and progress that's saved.</p></li>
-  </ol>
-</section>
-
-<!-- Results -->
-<main id="results" class="hidden max-w-6xl mx-auto px-5 pb-20">
-  <div class="grid lg:grid-cols-[1fr_380px] gap-8 items-start">
-    <section>
-      <div class="flex flex-wrap items-end justify-between gap-3 mb-4">
-        <div>
-          <h2 id="res-title" class="text-2xl font-extrabold tracking-tight"></h2>
-          <p id="res-status" class="text-sm text-[#6b6880] mt-1"></p>
-        </div>
-      </div>
-      <div id="filters" class="flex flex-wrap gap-2 mb-5"></div>
-      <div id="cards" class="space-y-3"></div>
-    </section>
-
-    <aside class="lg:sticky lg:top-20 space-y-4">
-      <div class="bg-white rounded-3xl p-5 border border-black/5 shadow-[0_8px_30px_rgba(31,27,46,0.06)]">
-        <div class="flex items-center justify-between">
-          <h3 class="font-extrabold text-lg">Your learning path</h3>
-          <span class="text-[11px] font-semibold text-brand bg-brand-soft px-2 py-0.5 rounded-full">AI-built</span>
-        </div>
-        <p id="path-summary" class="text-sm text-[#6b6880] mt-1"></p>
-        <div class="mt-3 h-2 rounded-full bg-[#efeef5] overflow-hidden"><div id="path-bar" class="h-full bg-emerald-500 transition-all duration-500" style="width:0%"></div></div>
-        <p id="path-progress" class="text-xs text-[#6b6880] mt-1.5"></p>
-        <ol id="path-steps" class="mt-4 space-y-3"></ol>
-      </div>
-      <div id="quiz-box" class="bg-white rounded-3xl p-5 border border-black/5 shadow-[0_8px_30px_rgba(31,27,46,0.06)]">
-        <div class="flex items-center justify-between">
-          <h3 class="font-extrabold text-lg">Quick check</h3>
-          <span id="quiz-score" class="text-xs font-semibold text-[#6b6880]"></span>
-        </div>
-        <div id="quiz" class="mt-3 space-y-4"></div>
-      </div>
-    </aside>
-  </div>
-</main>
-
-<footer class="border-t border-black/5 py-6 text-center text-xs text-[#6b6880]">KnowAhead · Discover. Understand. Apply. · sources fetched live, explanations by Gemini</footer>
+<footer><div class="wrap">KnowAhead searches GitHub, arXiv, Crossref, Hacker News, Wikipedia and DEV live. Explanations, routes and quizzes are written by Gemini from those sources. Your routes stay in this browser.</div></footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
-const SRC = {
-  github:   { name: 'GitHub',      kind: 'Code',        cls: 'bg-indigo-50 text-indigo-700' },
-  arxiv:    { name: 'arXiv',       kind: 'Research',    cls: 'bg-sky-50 text-sky-700' },
-  crossref: { name: 'Crossref',    kind: 'Research',    cls: 'bg-rose-50 text-rose-700' },
-  hn:       { name: 'Hacker News', kind: 'Discussion',  cls: 'bg-amber-50 text-amber-700' },
-  guides:   { name: 'Wikipedia',   kind: 'Guide',       cls: 'bg-emerald-50 text-emerald-700' },
-  rss:      { name: 'DEV blogs',   kind: 'Blog',        cls: 'bg-orange-50 text-orange-700' },
+// ------------------------------------------------------------------ data
+const LINES = {
+  guide:      { label: 'Guides',      color: 'var(--guide)' },
+  code:       { label: 'Code',        color: 'var(--code)' },
+  research:   { label: 'Research',    color: 'var(--research)' },
+  blog:       { label: 'Blogs',       color: 'var(--blog)' },
+  discussion: { label: 'Discussions', color: 'var(--discussion)' },
 };
-const FILTERS = [
-  { id: 'all', label: 'All' }, { id: 'Guide', label: 'Guides' }, { id: 'Code', label: 'Code' },
-  { id: 'Research', label: 'Research' }, { id: 'Blog', label: 'Blogs' }, { id: 'Discussion', label: 'Discussions' },
+const SRC = {
+  guides: { name: 'Wikipedia', line: 'guide' }, github: { name: 'GitHub', line: 'code' },
+  arxiv: { name: 'arXiv', line: 'research' }, crossref: { name: 'Crossref', line: 'research' },
+  rss: { name: 'DEV', line: 'blog' }, hn: { name: 'Hacker News', line: 'discussion' },
+};
+const GOALS = { basics: 'Understand it', practical: 'Build with it', research: 'Read the research' };
+const GOAL_LINE = { basics: 'You want to understand it from the ground up.', practical: 'You want to build something real with it.', research: 'You want to read the research behind it.' };
+const TABS = [
+  { id: 'overview', name: 'Overview', hint: 'What it is' },
+  { id: 'sources', name: 'Sources', hint: 'Where to learn' },
+  { id: 'route', name: 'Route', hint: 'What to do' },
+  { id: 'quiz', name: 'Quiz', hint: 'Check yourself' },
 ];
-const S = { q: '', goal: 'basics', items: [], filter: 'all', seq: 0, path: null, done: new Set(), answers: {} };
-const $ = (id) => document.getElementById(id);
+const ORDER = ['guides', 'github', 'rss', 'hn', 'arxiv', 'crossref'];
 
-// ---------- goal + search ----------
-document.querySelectorAll('.goal-btn').forEach(b => b.addEventListener('click', () => {
-  S.goal = b.dataset.goal;
-  document.querySelectorAll('.goal-btn').forEach(x => x.setAttribute('aria-pressed', x === b));
-  if (S.q) run(S.q);
-}));
-document.querySelectorAll('.try').forEach(b => b.addEventListener('click', () => { $('q').value = b.textContent; run(b.textContent); }));
-$('search-form').addEventListener('submit', (e) => { e.preventDefault(); const q = $('q').value.trim(); if (q) run(q); });
+const store = {
+  all() { try { return JSON.parse(localStorage.getItem('ka_routes') || '{}'); } catch (e) { return {}; } },
+  get(k) { return this.all()[k]; },
+  put(k, v) { const a = this.all(); a[k] = v; try { localStorage.setItem('ka_routes', JSON.stringify(a)); } catch (e) {} updateCount(); },
+  del(k) { const a = this.all(); delete a[k]; localStorage.setItem('ka_routes', JSON.stringify(a)); updateCount(); },
+};
+const keyOf = (q, goal) => goal + ':' + q;
 
-async function run(raw) {
-  const q = raw.trim().toLowerCase();
-  const seq = ++S.seq;
-  Object.assign(S, { q, items: [], filter: 'all', path: null, answers: {} });
-  S.done = new Set(JSON.parse(localStorage.getItem('ka_done_' + q) || '[]'));
-  $('results').classList.remove('hidden');
-  $('how').classList.add('hidden');
-  $('res-title').textContent = 'Sources for "' + raw.trim() + '"';
-  $('res-status').innerHTML = '<span class="inline-block w-2 h-2 rounded-full bg-amber-400 animate-pulse mr-1.5"></span>Searching six sources live…';
-  renderCards(true); renderPathLoading();
-  $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+let T = null;          // current topic state
+const ui = { filter: 'all', open: new Set(), quizAt: 0, quizPicks: {} };
 
-  const t0 = performance.now();
-  const order = ['guides', 'github', 'rss', 'hn', 'arxiv', 'crossref'];
-  let done = 0; const failed = [];
-  await Promise.all(order.map(async src => {
+// ------------------------------------------------------------------ helpers
+const $ = (s) => document.querySelector(s);
+const attr = (s) => String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+const plain = (s) => String(s || '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+const meta = (s) => String(s || '').split(' · ').join(', ');
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 1800); }
+function updateCount() { $('#route-count').textContent = Object.keys(store.all()).length; }
+function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
+function topicHash(q, goal, tab) { return '#/t/' + goal + '/' + encodeURIComponent(q) + '/' + (tab || 'overview'); }
+function save() { if (T) store.put(keyOf(T.q, T.goal), { q: T.q, goal: T.goal, items: T.items, path: T.path, done: [...T.done], best: T.best, ts: Date.now(), took: T.took }); }
+
+// ------------------------------------------------------------------ router
+window.addEventListener('hashchange', route);
+function route() {
+  const h = location.hash || '#/';
+  const m = h.match(/^#\/t\/(basics|practical|research)\/([^/]+)\/(overview|sources|route|quiz)$/);
+  document.querySelectorAll('[data-nav]').forEach(a => a.removeAttribute('aria-current'));
+  $('#bar-search').classList.toggle('on', !!m || h === '#/routes');
+  if (m) return openTopic(decodeURIComponent(m[2]), m[1], m[3]);
+  if (h === '#/routes') { $('[data-nav=routes]').setAttribute('aria-current', 'page'); return viewRoutes(); }
+  $('[data-nav=home]').setAttribute('aria-current', 'page');
+  viewHome();
+}
+
+// ------------------------------------------------------------------ home
+function viewHome() {
+  T = null;
+  const recent = Object.values(store.all()).sort((a, b) => b.ts - a.ts).slice(0, 4);
+  $('#app').innerHTML = `
+  <section class="home">
+    <div class="hero-grid">
+      <div>
+        <h1>Where do you want to go?</h1>
+        <p class="lede">Type anything you want to learn. KnowAhead searches six sources live, tells you what each one is worth, and maps a route you can follow, stop by stop.</p>
+        <form class="big-search" id="home-search" role="search">
+          <label class="sr" for="home-q">Topic</label>
+          <input id="home-q" placeholder="e.g. retrieval augmented generation" autocomplete="off" />
+          <button class="btn blue">Map my route</button>
+        </form>
+        <div class="goal-pick">
+          <fieldset><legend>I want to</legend>
+            ${Object.entries(GOALS).map(([k, v], i) => `<label class="goal-opt"><input type="radio" name="goal" value="${k}" ${i === 0 ? 'checked' : ''}><span>${v}</span></label>`).join('')}
+          </fieldset>
+        </div>
+        <div class="popular">Popular routes:
+          ${['retrieval augmented generation', 'python programming', 'kubernetes', 'machine learning', 'react'].map(t => `<button type="button" data-try="${t}">${t}</button>`).join('')}
+        </div>
+      </div>
+      ${heroMap()}
+    </div>
+    ${recent.length ? `<div class="recent"><h2 class="section-h">Continue where you left off</h2><ul class="route-list">${recent.map(routeRow).join('')}</ul></div>` : ''}
+  </section>`;
+  $('#home-search').addEventListener('submit', e => { e.preventDefault(); start($('#home-q').value); });
+  document.querySelectorAll('[data-try]').forEach(b => b.addEventListener('click', () => start(b.dataset.try)));
+  bindRouteRows();
+}
+function start(raw) {
+  const q = String(raw || '').trim().toLowerCase();
+  if (!q) { $('#home-q') && $('#home-q').focus(); return; }
+  const g = (document.querySelector('input[name=goal]:checked') || {}).value || (T && T.goal) || 'basics';
+  go(topicHash(q, g, 'overview'));
+}
+function heroMap() {
+  const lines = [['--guide', 40], ['--code', 95], ['--research', 150], ['--blog', 205], ['--discussion', 260]];
+  return `<svg class="hero-map" viewBox="0 0 520 320" role="img" aria-label="Five coloured lines, one per kind of source, merging into a single route that ends at you">
+    ${lines.map(([c, y], i) => `<path class="draw" style="stroke:var(${c});animation-delay:${i * .12}s" d="M20 ${y} H170 C230 ${y} 250 150 310 150"/>`).join('')}
+    <path class="draw" style="stroke:var(--ink);animation-delay:.7s" d="M300 150 H470"/>
+    ${lines.map(([c, y]) => `<circle cx="20" cy="${y}" r="9" fill="#fff" stroke="var(${c})" stroke-width="5"/>`).join('')}
+    <circle cx="478" cy="150" r="20" fill="var(--blue)"/><circle cx="478" cy="150" r="8" fill="#fff"/>
+    ${['Guides', 'Code', 'Research', 'Blogs', 'Discussions'].map((t, i) => `<text x="38" y="${lines[i][1] - 14}">${t}</text>`).join('')}
+    <text x="440" y="196">You</text>
+  </svg>`;
+}
+
+// ------------------------------------------------------------------ my routes
+function routeRow(r) {
+  const steps = (r.path && r.path.steps) ? r.path.steps.length : 4;
+  const done = (r.done || []).length;
+  const dots = Array.from({ length: steps }, (_, i) => `<i class="${i < done ? 'done' : ''}"></i>`).join('<b></b>');
+  return `<li class="route-row"><div>
+      <a class="title" href="${topicHash(r.q, r.goal, done ? 'route' : 'overview')}">${attr(r.q)}</a>
+      <div class="sub">${GOALS[r.goal]}, ${done} of ${steps} stops done${r.best != null ? ', quiz best ' + r.best + '/' + ((r.path && r.path.quiz) || []).length : ''}</div>
+      <div class="mini-line" aria-hidden="true">${dots}</div></div>
+      <button class="btn ghost small" data-del="${attr(keyOf(r.q, r.goal))}" aria-label="Remove route ${attr(r.q)}">Remove</button></li>`;
+}
+function bindRouteRows() {
+  document.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => { store.del(b.dataset.del); toast('Route removed'); route(); }));
+}
+function viewRoutes() {
+  T = null;
+  const all = Object.values(store.all()).sort((a, b) => b.ts - a.ts);
+  $('#app').innerHTML = `<section style="padding:40px 0 80px">
+    <h1 class="section-h" style="font-size:44px">My routes</h1>
+    ${all.length ? `<ul class="route-list">${all.map(routeRow).join('')}</ul>` :
+      `<div class="panel empty"><strong>No routes yet</strong>Search a topic and your route is saved here automatically.<br><br><a class="btn blue" href="#/">Map a route</a></div>`}
+  </section>`;
+  bindRouteRows();
+}
+
+// ------------------------------------------------------------------ topic
+function openTopic(q, goal, tab) {
+  const k = keyOf(q, goal);
+  if (!T || T.q !== q || T.goal !== goal) {
+    const cached = store.get(k);
+    ui.filter = 'all'; ui.open = new Set(); ui.quizAt = 0; ui.quizPicks = {};
+    if (cached && cached.items && cached.items.length) {
+      T = { q, goal, items: cached.items, path: cached.path, done: new Set(cached.done || []), best: cached.best, loading: false, pathLoading: !cached.path, took: cached.took, seq: 0 };
+      if (!cached.path) buildPath(T);
+    } else {
+      T = { q, goal, items: [], path: null, done: new Set(), best: null, loading: true, pathLoading: true, seq: 0 };
+      fetchSources(T);
+    }
+  }
+  T.tab = tab;
+  $('#bar-q').value = '';
+  renderTopic();
+  window.scrollTo({ top: 0 });
+}
+
+function renderTopic() {
+  if (!T) return;
+  const idx = TABS.findIndex(t => t.id === T.tab);
+  const status = T.loading
+    ? `<span><span class="live-dot wait"></span>Searching live: ${T.items.length} sources so far</span>`
+    : `<span><span class="live-dot"></span>${T.items.length} sources found live${T.took ? ' in ' + T.took + ' s' : ''}</span>`;
+  $('#app').innerHTML = `
+    <div class="topic-head">
+      <div><h1>${attr(T.q)}</h1><div class="meta">${status}<span>${GOAL_LINE[T.goal]}</span></div></div>
+      <div class="topic-tools">
+        <label class="sr" for="goal-sel">Goal</label>
+        <select id="goal-sel">${Object.entries(GOALS).map(([k, v]) => `<option value="${k}" ${k === T.goal ? 'selected' : ''}>${v}</option>`).join('')}</select>
+        <button class="btn ghost small" id="refresh">Refresh sources</button>
+      </div>
+    </div>
+    <nav class="stations" aria-label="Topic sections">
+      ${TABS.map((t, i) => `<a class="station ${i < idx ? 'done' : ''}" href="${topicHash(T.q, T.goal, t.id)}" ${i === idx ? 'aria-current="page"' : ''}>
+        <span class="dot">${i + 1}</span><span class="name">${t.name}</span><span class="hint">${t.hint}</span></a>`).join('')}
+    </nav>
+    <section id="view" aria-live="polite"></section>
+    <div class="pager">
+      ${idx > 0 ? `<a class="btn ghost" href="${topicHash(T.q, T.goal, TABS[idx - 1].id)}">Back to ${TABS[idx - 1].name.toLowerCase()}</a>` : '<span></span>'}
+      ${idx < TABS.length - 1 ? `<a class="btn blue" href="${topicHash(T.q, T.goal, TABS[idx + 1].id)}">Next: ${TABS[idx + 1].name.toLowerCase()}</a>` : `<a class="btn ghost" href="#/routes">See all my routes</a>`}
+    </div>`;
+  $('#goal-sel').addEventListener('change', e => go(topicHash(T.q, e.target.value, T.tab)));
+  $('#refresh').addEventListener('click', () => { store.del(keyOf(T.q, T.goal)); const q = T.q, g = T.goal, tab = T.tab; T = null; openTopic(q, g, tab); });
+  ({ overview: vOverview, sources: vSources, route: vRoute, quiz: vQuiz })[T.tab]();
+}
+function rerender(only) { if (!T) return; if (only && T.tab !== only) { renderHeadOnly(); return; } renderTopic(); }
+function renderHeadOnly() {
+  const m = document.querySelector('.topic-head .meta span');
+  if (m) m.innerHTML = T.loading ? `<span class="live-dot wait"></span>Searching live: ${T.items.length} sources so far` : `<span class="live-dot"></span>${T.items.length} sources found live${T.took ? ' in ' + T.took + ' s' : ''}`;
+}
+
+// ------------------------------------------------------------------ fetching
+async function fetchSources(t) {
+  const seq = ++t.seq, t0 = performance.now();
+  let done = 0, pathStarted = false;
+  await Promise.all(ORDER.map(async src => {
     try {
-      const r = await fetch('/api/search?q=' + encodeURIComponent(q) + '&goal=' + S.goal + '&sources=' + src);
+      const r = await fetch('/api/search?q=' + encodeURIComponent(t.q) + '&goal=' + t.goal + '&sources=' + src);
       const d = await r.json();
-      if (seq !== S.seq) return;
-      if (d.status && d.status[src] === 'error') failed.push(SRC[src].name);
-      S.items.push(...(d.items || []));
-    } catch (e) { failed.push(SRC[src].name); }
-    if (seq !== S.seq) return;
+      if (seq !== t.seq) return;
+      t.items.push(...(d.items || []));
+      t.items.sort((a, b) => b.score - a.score);
+    } catch (e) {}
     done++;
-    S.items.sort((a, b) => b.score - a.score);
-    $('res-status').innerHTML = (done < order.length ? '<span class="inline-block w-2 h-2 rounded-full bg-amber-400 animate-pulse mr-1.5"></span>' : '<span class="inline-block w-2 h-2 rounded-full bg-emerald-500 mr-1.5"></span>') +
-      S.items.length + ' live sources' + (done < order.length ? ', ' + (order.length - done) + ' more loading…' : ' in ' + ((performance.now() - t0) / 1000).toFixed(1) + 's, ranked for your goal' + (failed.length ? ' · unavailable: ' + failed.join(', ') : ''));
-    renderCards();
+    if (done === ORDER.length) { t.loading = false; t.took = ((performance.now() - t0) / 1000).toFixed(1); }
+    if (!pathStarted && (done >= 4 || done === ORDER.length) && t.items.length) { pathStarted = true; buildPath(t); }
+    if (T === t) rerender(t.tab === 'sources' || t.tab === 'overview' ? null : 'x');
+    if (done === ORDER.length) { if (!t.items.length) t.pathLoading = false; if (T === t) { rerender(); save(); } }
   }));
-  if (seq === S.seq) buildPath(seq);
 }
-
-// ---------- cards ----------
-function renderCards(loading) {
-  const counts = { all: S.items.length };
-  S.items.forEach(i => { const k = SRC[i.source].kind; counts[k] = (counts[k] || 0) + 1; });
-  $('filters').innerHTML = FILTERS.map(f => '<button class="chip px-3 py-1.5 rounded-full border border-black/10 bg-white text-sm font-medium" aria-pressed="' + (S.filter === f.id) + '" onclick="setFilter(\'' + f.id + '\')">' + f.label + ' <span class="opacity-60">' + (counts[f.id] || 0) + '</span></button>').join('');
-  if (loading) { $('cards').innerHTML = Array(4).fill('<div class="shimmer h-28"></div>').join(''); return; }
-  const list = S.items.filter(i => S.filter === 'all' || SRC[i.source].kind === S.filter);
-  if (!list.length) { $('cards').innerHTML = '<div class="shimmer h-28"></div>'; return; }
-  $('cards').innerHTML = list.map((i, n) => card(i, n)).join('');
-}
-function setFilter(f) { S.filter = f; renderCards(); }
-
-function card(i, n) {
-  const s = SRC[i.source];
-  const top = i.group === 'Recommended Sources' && n < 6;
-  const lead = i.group === 'Metadata-only Leads';
-  return '<article class="fade-in bg-white rounded-2xl p-5 border border-black/5 hover:border-brand/30 transition-colors">' +
-    '<div class="flex flex-wrap items-center gap-2 text-xs mb-2">' +
-      '<span class="font-semibold px-2 py-0.5 rounded-md ' + s.cls + '">' + s.name + '</span>' +
-      '<span class="text-[#6b6880]">' + i.resourceType + ' · ' + i.difficulty + '</span>' +
-      (top ? '<span class="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">★ Top pick</span>' : '') +
-      (lead ? '<span class="font-semibold text-[#6b6880] bg-[#f1f0f7] px-2 py-0.5 rounded-md" title="No abstract available">Metadata only</span>' : '') +
-    '</div>' +
-    '<a href="' + i.url + '" target="_blank" rel="noopener" class="block font-bold text-[17px] leading-snug hover:text-brand">' + i.title + '</a>' +
-    '<p class="text-xs text-[#9a97ab] mt-0.5 font-mono truncate">' + i.domain + ' · ' + i.meta + '</p>' +
-    '<p class="text-sm text-[#4a4760] mt-2 clamp3">' + i.summary + '</p>' +
-    '<p class="text-sm mt-2"><span class="font-semibold text-brand">Why for you:</span> <span class="text-[#4a4760]">' + i.whyByGoal[S.goal === 'practical' ? 'practical' : S.goal] + '</span></p>' +
-    '<div id="ai-' + i.id + '" class="mt-3">' + (i.ai ? aiBlock(i.ai) : '') + '</div>' +
-    '<div class="mt-3 flex gap-2">' +
-      (i.ai ? '' : '<button onclick="explain(\'' + i.id + '\')" class="px-3.5 py-2 rounded-xl bg-brand-soft text-brand text-sm font-semibold hover:bg-brand hover:text-white transition-colors">✦ Explain this source</button>') +
-      '<a href="' + i.url + '" target="_blank" rel="noopener" class="px-3.5 py-2 rounded-xl border border-black/10 text-sm font-semibold hover:border-brand/40">Open ↗</a>' +
-    '</div></article>';
-}
-
-function aiBlock(a) {
-  const row = (label, text, c) => '<div><p class="text-[11px] font-bold uppercase tracking-wide ' + c + '">' + label + '</p><p class="text-sm text-[#1f1b2e]">' + text + '</p></div>';
-  return '<div class="fade-in rounded-xl bg-[#f7f6fc] border border-brand/15 p-4 grid sm:grid-cols-2 gap-3">' +
-    '<div class="sm:col-span-2 flex items-center justify-between"><p class="text-xs font-bold text-brand">✦ AI breakdown</p><p class="text-xs font-bold">Fit for your goal: <span class="text-brand">' + a.fitScore + '/10</span></p></div>' +
-    row('What it covers', a.covers, 'text-brand') + row('What you gain', a.gain, 'text-emerald-600') +
-    row('Watch out', a.limitations, 'text-amber-600') + row('How to use it', a.howToUse, 'text-indigo-600') + '</div>';
-}
-
-async function explain(id) {
-  const i = S.items.find(x => x.id === id); if (!i) return;
-  const box = $('ai-' + id);
-  box.innerHTML = '<div class="shimmer h-24"></div>';
-  try {
-    const r = await fetch('/api/explain', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-      query: S.q, goal: S.goal, title: i.title, meta: i.meta, summary: i.summary, url: i.url, resourceType: i.resourceType, sourceName: SRC[i.source].name }) });
-    const d = await r.json();
-    if (!r.ok || !d.covers) throw 0;
-    i.ai = d; renderCards();
-  } catch (e) { box.innerHTML = '<p class="text-sm text-amber-700">AI is busy right now. Try again in a moment.</p>'; }
-}
-
-// ---------- learning path + quiz ----------
-function renderPathLoading() {
-  $('path-summary').textContent = 'Building your path from the sources as they arrive…';
-  $('path-steps').innerHTML = Array(4).fill('<li class="shimmer h-16"></li>').join('');
-  $('path-bar').style.width = '0%'; $('path-progress').textContent = '';
-  $('quiz').innerHTML = '<div class="shimmer h-20"></div>'; $('quiz-score').textContent = '';
-}
-
-async function buildPath(seq) {
-  const pick = S.items.filter(i => i.group !== 'Metadata-only Leads').slice(0, 14);
+async function buildPath(t) {
+  t.pathLoading = true;
+  const pick = t.items.filter(i => i.group !== 'Metadata-only Leads' && i.relevance >= 0.5).slice(0, 14);
+  t.pathPick = pick;
   try {
     const r = await fetch('/api/path', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-      topic: S.q, goal: S.goal, sources: pick.map(i => ({ kind: SRC[i.source].kind + ' / ' + SRC[i.source].name, title: i.title, summary: i.summary })) }) });
+      topic: t.q, goal: t.goal, sources: pick.map(i => ({ kind: LINES[SRC[i.source].line].label + ' / ' + SRC[i.source].name, title: plain(i.title), summary: plain(i.summary) })) }) });
     const d = await r.json();
-    if (seq !== S.seq) return;
     if (!r.ok || !d.steps || !d.steps.length) throw 0;
-    d.steps.forEach(st => { st.item = pick[st.source] || null; });
-    S.path = d; renderPath(); renderQuiz();
+    d.steps.forEach(s => { const it = pick[s.source]; s.url = it ? it.url : null; s.srcTitle = it ? it.title : null; s.srcKind = it ? it.source : null; });
+    t.path = d;
   } catch (e) {
-    if (seq !== S.seq) return;
-    $('path-summary').textContent = 'AI is busy; here is a simple path from the top sources.';
-    S.path = { steps: pick.slice(0, 4).map(i => ({ title: SRC[i.source].kind + ': ' + i.title.replace(/&[^;]+;/g, ''), why: i.whyByGoal[S.goal], task: i.inspector.howToUse, item: i })), quiz: [] };
-    renderPath(); $('quiz').innerHTML = '<p class="text-sm text-[#6b6880]">Quiz unavailable right now.</p>';
+    t.path = { failed: true, overview: '', terms: [], summary: 'A simple route from the top sources (AI was busy).', quiz: [],
+      steps: pick.slice(0, 4).map(i => ({ title: LINES[SRC[i.source].line].label.replace(/s$/, '') + ': ' + i.title, why: i.whyByGoal[t.goal] || '', task: i.inspector.howToUse, url: i.url, srcTitle: i.title, srcKind: i.source })) };
   }
+  t.pathLoading = false;
+  if (T === t) { rerender(); save(); }
+}
+async function explain(id) {
+  const i = T.items.find(x => x.id === id); if (!i) return;
+  ui.open.add(id);
+  if (i.ai) { rerender(); return; }
+  i.aiLoading = true; rerender();
+  try {
+    const r = await fetch('/api/explain', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+      query: T.q, goal: T.goal, title: plain(i.title), meta: plain(i.meta), summary: plain(i.summary), url: i.url, resourceType: i.resourceType, sourceName: SRC[i.source].name }) });
+    const d = await r.json();
+    if (!r.ok || !d.covers) throw 0;
+    i.ai = d; save();
+  } catch (e) { i.aiError = true; }
+  i.aiLoading = false; rerender();
 }
 
-function renderPath() {
-  const p = S.path;
-  if (p.summary) $('path-summary').textContent = p.summary;
-  $('path-steps').innerHTML = p.steps.map((st, n) => {
-    const done = S.done.has(n);
-    return '<li class="fade-in flex gap-3">' +
-      '<button onclick="toggleStep(' + n + ')" aria-label="Mark step ' + (n + 1) + ' done" class="shrink-0 w-7 h-7 rounded-full border-2 grid place-items-center text-xs font-bold transition-colors ' + (done ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-brand/30 text-brand') + '">' + (done ? '✓' : n + 1) + '</button>' +
-      '<div class="min-w-0"><p class="font-semibold text-sm ' + (done ? 'line-through text-[#9a97ab]' : '') + '">' + st.title + '</p>' +
-      '<p class="text-xs text-[#6b6880] mt-0.5">' + st.why + '</p>' +
-      (st.task ? '<p class="text-xs mt-1.5 bg-[#f7f6fc] rounded-lg px-2.5 py-1.5"><span class="font-semibold text-brand">Practice:</span> ' + st.task + '</p>' : '') +
-      (st.item ? '<a href="' + st.item.url + '" target="_blank" rel="noopener" class="text-xs text-brand font-medium hover:underline mt-1 inline-block truncate max-w-full">→ ' + st.item.title + '</a>' : '') +
-      '</div></li>';
-  }).join('');
-  const pct = Math.round(S.done.size / p.steps.length * 100);
-  $('path-bar').style.width = pct + '%';
-  $('path-progress').textContent = S.done.size + ' of ' + p.steps.length + ' steps done' + (pct === 100 ? ' · path complete 🎉' : '');
+// ------------------------------------------------------------------ views
+function skel(h, n) { return Array.from({ length: n || 1 }, () => `<div class="skel" style="height:${h}px;margin-bottom:12px"></div>`).join(''); }
+
+function vOverview() {
+  const p = T.path;
+  const picks = [];
+  const seen = new Set();
+  T.items.filter(i => i.group !== 'Metadata-only Leads' && i.relevance >= 0.5).forEach(i => { const l = SRC[i.source].line; if (!seen.has(l) && picks.length < 4) { seen.add(l); picks.push(i); } });
+  $('#view').innerHTML = `<div class="ov-grid">
+    <div class="panel">
+      <h2 class="section-h">In short</h2>
+      ${p && p.overview ? `<p class="ov-text">${p.overview}</p>` : p && p.failed ? `<p class="ov-text">The AI overview is not available right now. The sources and route below still work.</p>` : skel(26, 3)}
+      ${p && p.summary && !p.failed ? `<p class="goal-line">${p.summary}</p>` : ''}
+      ${p && p.terms && p.terms.length ? `<h2 class="section-h" style="margin-top:28px">Words you will meet</h2><dl class="terms">${p.terms.map(t => `<div><dt>${t.term}</dt><dd>${t.meaning}</dd></div>`).join('')}</dl>` : (!p ? skel(70, 2) : '')}
+    </div>
+    <div class="panel">
+      <h2 class="section-h">Start with these</h2>
+      ${picks.length ? `<ul class="picks">${picks.map(i => `<li class="pick"><span class="bar6" style="background:${LINES[SRC[i.source].line].color}"></span><div>
+        <a href="${attr(i.url)}" target="_blank" rel="noopener">${i.title}</a><p>Best ${LINES[SRC[i.source].line].label.toLowerCase().replace(/s$/, '')} from ${SRC[i.source].name}</p></div></li>`).join('')}</ul>` : (T.loading ? skel(56, 4) : emptySources())}
+    </div></div>`;
 }
-function toggleStep(n) {
-  S.done.has(n) ? S.done.delete(n) : S.done.add(n);
-  localStorage.setItem('ka_done_' + S.q, JSON.stringify([...S.done]));
-  renderPath();
+function emptySources() { return `<div class="empty"><strong>No sources found</strong>Try a broader or more common name for the topic.</div>`; }
+
+function vSources() {
+  const counts = { all: T.items.length };
+  T.items.forEach(i => { const l = SRC[i.source].line; counts[l] = (counts[l] || 0) + 1; });
+  const list = T.items.filter(i => ui.filter === 'all' || SRC[i.source].line === ui.filter);
+  $('#view').innerHTML = `
+    <div class="legend" role="group" aria-label="Filter by kind of source">
+      <button aria-pressed="${ui.filter === 'all'}" data-f="all">All <span class="n">${counts.all}</span></button>
+      ${Object.entries(LINES).map(([k, l]) => `<button aria-pressed="${ui.filter === k}" data-f="${k}"><span class="sw" style="background:${l.color}"></span>${l.label} <span class="n">${counts[k] || 0}</span></button>`).join('')}
+    </div>
+    ${list.length ? `<ul class="src-list">${list.map((i, n) => srcRow(i, n)).join('')}</ul>` : T.loading ? skel(130, 4) : `<div class="panel">${emptySources()}</div>`}`;
+  document.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { ui.filter = b.dataset.f; vSources(); }));
+  document.querySelectorAll('[data-explain]').forEach(b => b.addEventListener('click', () => {
+    const id = b.dataset.explain; if (ui.open.has(id) && !T.items.find(x => x.id === id).aiLoading) { ui.open.delete(id); rerender(); } else explain(id); }));
+}
+function srcRow(i, n) {
+  const line = LINES[SRC[i.source].line];
+  const top = i.group === 'Recommended Sources' && n < 5 && ui.filter === 'all';
+  const open = ui.open.has(i.id);
+  let ex = '';
+  if (open && i.aiLoading) ex = `<div class="explain">${skel(16, 3)}</div>`;
+  else if (open && i.ai) ex = `<div class="explain"><div class="head"><span>What this source is worth to you</span><span>Fit for your goal ${i.ai.fitScore}/10 <span class="fit" aria-hidden="true">${Array.from({ length: 10 }, (_, k) => `<i class="${k < i.ai.fitScore ? 'on' : ''}"></i>`).join('')}</span></span></div>
+      <div><h4>What it covers</h4><p>${i.ai.covers}</p></div><div><h4>What you gain</h4><p>${i.ai.gain}</p></div>
+      <div><h4>Watch out for</h4><p>${i.ai.limitations}</p></div><div><h4>How to use it</h4><p>${i.ai.howToUse}</p></div></div>`;
+  else if (open && i.aiError) ex = `<div class="explain"><p>The explanation could not load. Try again in a few seconds.</p></div>`;
+  return `<li class="src" style="--c:${line.color}">
+    <div class="from"><strong>${SRC[i.source].name}</strong><span>${i.resourceType}</span><span>${i.difficulty}</span>${top ? '<span class="tag top">Top pick</span>' : ''}${i.group === 'Metadata-only Leads' ? '<span class="tag" title="The source gives no abstract, so it is unverified">Details limited</span>' : ''}</div>
+    <h3><a href="${attr(i.url)}" target="_blank" rel="noopener">${i.title}</a></h3>
+    <p class="from" style="margin:0 0 8px">${meta(i.meta)}</p>
+    <p class="sum">${i.summary}</p>
+    <p class="why"><b>Why it fits:</b> ${i.whyByGoal[T.goal] || ''}</p>
+    ${ex}
+    <div class="acts">
+      <button class="btn ${open && i.ai ? 'ghost' : 'blue'} small" data-explain="${i.id}" aria-expanded="${open}">${open && (i.ai || i.aiError) ? 'Hide explanation' : 'Explain this source'}</button>
+      <a class="btn ghost small" href="${attr(i.url)}" target="_blank" rel="noopener">Open source</a>
+    </div></li>`;
 }
 
-function renderQuiz() {
-  const qz = S.path.quiz || [];
-  if (!qz.length) { $('quiz').innerHTML = '<p class="text-sm text-[#6b6880]">No quiz for this topic.</p>'; return; }
-  $('quiz').innerHTML = qz.map((q, n) => {
-    const a = S.answers[n];
-    return '<div><p class="text-sm font-semibold">' + (n + 1) + '. ' + q.q + '</p><div class="mt-2 grid gap-1.5">' +
-      q.options.map((o, k) => {
-        let c = 'border-black/10 hover:border-brand/40';
-        if (a !== undefined) c = k === q.answer ? 'border-emerald-500 bg-emerald-50' : k === a ? 'border-rose-400 bg-rose-50' : 'border-black/5 opacity-60';
-        return '<button ' + (a !== undefined ? 'disabled' : '') + ' onclick="answer(' + n + ',' + k + ')" class="text-left text-sm px-3 py-2 rounded-xl border ' + c + '">' + o + '</button>';
-      }).join('') + '</div>' +
-      (a !== undefined ? '<p class="text-xs mt-1.5 ' + (a === q.answer ? 'text-emerald-700' : 'text-rose-600') + '">' + (a === q.answer ? 'Correct. ' : 'Not quite. ') + q.explain + '</p>' : '') + '</div>';
-  }).join('');
-  const answered = Object.keys(S.answers).length;
-  const right = Object.entries(S.answers).filter(([n, a]) => qz[n].answer === a).length;
-  $('quiz-score').textContent = answered ? right + ' / ' + qz.length + ' correct' : qz.length + ' questions';
+function vRoute() {
+  const p = T.path;
+  if (!p) { $('#view').innerHTML = `<div class="panel"><h2 class="section-h">Mapping your route</h2><p style="color:var(--muted);margin-top:0">Reading the sources and ordering them from first stop to last.</p>${skel(90, 4)}</div>`; return; }
+  const n = p.steps.length, d = T.done.size, pct = Math.round(d / n * 100);
+  $('#view').innerHTML = `<div class="panel">
+    <div class="route-top"><p>${p.summary}</p><strong>${d} of ${n} stops done</strong></div>
+    <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${d}" aria-label="Route progress"><div style="width:${pct}%"></div></div>
+    <ol class="route">${p.steps.map((s, k) => {
+      const done = T.done.has(k);
+      return `<li class="stop ${done ? 'done' : ''}"><span class="knob" aria-hidden="true">${done ? '✓' : k + 1}</span><div>
+        <h3>${s.title}</h3><p class="why">${s.why}</p>
+        ${s.task ? `<div class="task"><b>Your task</b>${s.task}</div>` : ''}
+        ${s.url ? `<div class="use">Use: <a href="${attr(s.url)}" target="_blank" rel="noopener">${s.srcTitle}</a>${s.srcKind ? ' (' + SRC[s.srcKind].name + ')' : ''}</div>` : ''}
+        <div class="acts"><button class="btn ${done ? 'ghost' : ''} small" data-stop="${k}">${done ? 'Mark as not done' : 'Mark stop ' + (k + 1) + ' as done'}</button></div>
+      </div></li>`; }).join('')}</ol>
+    ${d === n ? `<div class="finish"><span>Route complete. Check what stuck.</span><a class="btn blue small" href="${topicHash(T.q, T.goal, 'quiz')}">Take the quiz</a></div>` : ''}
+  </div>`;
+  document.querySelectorAll('[data-stop]').forEach(b => b.addEventListener('click', () => {
+    const k = +b.dataset.stop; T.done.has(k) ? T.done.delete(k) : T.done.add(k); save();
+    if (T.done.has(k)) toast('Stop ' + (k + 1) + ' done'); vRoute(); }));
 }
-function answer(n, k) { S.answers[n] = k; renderQuiz(); }
+
+function vQuiz() {
+  const p = T.path;
+  if (!p) { $('#view').innerHTML = `<div class="panel quiz">${skel(40, 1)}${skel(54, 4)}</div>`; return; }
+  const qs = p.quiz || [];
+  if (!qs.length) { $('#view').innerHTML = `<div class="panel empty"><strong>No quiz for this route</strong>The quiz is written by AI and was not available. Press Refresh sources to try again.</div>`; return; }
+  if (ui.quizAt >= qs.length) {
+    const right = qs.filter((q, k) => ui.quizPicks[k] === q.answer).length;
+    if (T.best == null || right > T.best) { T.best = right; save(); }
+    $('#view').innerHTML = `<div class="panel quiz" style="text-align:center">
+      <p class="count-line">Your score</p><div class="score-big">${right} / ${qs.length}</div>
+      <p>${right === qs.length ? 'Every answer right. You know this route.' : right >= qs.length / 2 ? 'Good. Revisit the stops behind the ones you missed.' : 'Worth another pass. Go back over the route, then try again.'}</p>
+      <p style="color:var(--muted)">Best so far: ${T.best} / ${qs.length}</p>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px"><button class="btn blue" id="retake">Retake the quiz</button><a class="btn ghost" href="${topicHash(T.q, T.goal, 'route')}">Back to the route</a></div></div>`;
+    $('#retake').addEventListener('click', () => { ui.quizAt = 0; ui.quizPicks = {}; vQuiz(); });
+    return;
+  }
+  const k = ui.quizAt, q = qs[k], pick = ui.quizPicks[k], answered = pick !== undefined;
+  $('#view').innerHTML = `<div class="panel quiz">
+    <p class="count-line">Question ${k + 1} of ${qs.length}</p>
+    <h2>${q.q}</h2>
+    <div class="opts">${q.options.map((o, j) => {
+      const cls = answered ? (j === q.answer ? 'right' : j === pick ? 'wrong' : '') : '';
+      return `<button class="opt ${cls}" data-opt="${j}" ${answered ? 'disabled' : ''}><span class="k">${'ABCD'[j]}</span><span>${o}</span></button>`; }).join('')}</div>
+    ${answered ? `<p class="feedback ${pick === q.answer ? 'ok' : 'no'}">${pick === q.answer ? 'Right.' : 'Not this one.'} ${q.explain}</p>
+      <div style="margin-top:16px"><button class="btn blue" id="next-q">${k + 1 < qs.length ? 'Next question' : 'See my score'}</button></div>` : ''}
+  </div>`;
+  document.querySelectorAll('[data-opt]').forEach(b => b.addEventListener('click', () => { ui.quizPicks[k] = +b.dataset.opt; vQuiz(); }));
+  const nx = $('#next-q'); if (nx) { nx.focus(); nx.addEventListener('click', () => { ui.quizAt++; vQuiz(); }); }
+}
+
+// ------------------------------------------------------------------ boot
+$('#bar-search').addEventListener('submit', e => { e.preventDefault(); const v = $('#bar-q').value; $('#bar-q').blur(); start(v); });
+updateCount();
+route();
 </script>
 </body>
 </html>

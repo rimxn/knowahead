@@ -192,7 +192,7 @@ module.exports = async (req, res) => {
       whyByGoal: why(base, goal, esc(q)), inspector: Object.fromEntries(Object.entries(inspector(base, esc(q))).map(([k, v]) => [k, k === 'covers' ? esc(v) : v])),
       url: it.url, score: Math.round(score * 100) / 100, relevance,
     };
-  }).sort((a, b) => b.score - a.score);
+  }).filter((it) => it.relevance > 0 || it.source === 'guides').sort((a, b) => b.score - a.score);
 
   res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=3600');
   res.status(200).json({ q, goal, ms: Date.now() - started, status, count: items.length, items });
