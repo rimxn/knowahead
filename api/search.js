@@ -91,7 +91,11 @@ async function hn(q) {
 
 async function guides(q) {
   const d = await getJSON('https://en.wikipedia.org/w/rest.php/v1/search/page?limit=3&q=' + encodeURIComponent(q));
-  return (d.pages || []).map((p) => ({
+  const pages = d.pages || [];
+  await Promise.all(pages.map(async (p) => {
+    try { const sm = await getJSON('https://en.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(p.key)); if (sm.extract) p.excerpt = sm.extract; p.description = ''; } catch (e) {}
+  }));
+  return pages.map((p) => ({
     source: 'guides', title: p.title + ' — overview', url: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(p.key), domain: 'en.wikipedia.org',
     meta: 'Encyclopedia overview', summary: clip(p.excerpt + (p.description ? ' — ' + p.description : '')),
     resourceType: 'Concept Guide', signal: 2.5, hasAbstract: true,
