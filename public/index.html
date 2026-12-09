@@ -190,9 +190,24 @@ button { cursor: pointer; }
 .score-big { font-size: 84px; font-weight: 900; letter-spacing: -.04em; line-height: 1; margin: 6px 0; }
 
 /* tutor */
-.ask { margin-top: 22px; }
-.ask-sub { margin: -6px 0 16px; color: var(--muted); }
-.chat { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 14px; }
+.topic-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 24px; align-items: start; }
+.tutor { position: sticky; top: 78px; height: calc(100vh - 96px); background: var(--paper); border: 1px solid var(--rule); border-radius: var(--r-lg); margin-top: 26px; overflow: hidden; }
+.ask { display: flex; flex-direction: column; height: 100%; padding: 18px; }
+.tutor-head h2 { margin: 0; font-size: 22px; font-weight: 900; display: flex; align-items: center; gap: 8px; }
+.tutor-head h2::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--ok); }
+.ask-sub { margin: 4px 0 12px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.chat-scroll { flex: 1; overflow-y: auto; margin: 0 -6px 12px; padding: 0 6px; }
+.chat-empty { color: var(--muted); font-size: 15px; margin: 8px 0; }
+.chat { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.chat .bot { font-size: 15px; }
+.tutor-fab { display: none; }
+@media (max-width: 980px) {
+  .topic-layout { grid-template-columns: minmax(0, 1fr); }
+  .tutor { position: fixed; left: 0; right: 0; bottom: 0; top: auto; height: 78vh; margin: 0; border-radius: 20px 20px 0 0; z-index: 40; transform: translateY(105%); transition: transform .25s; box-shadow: 0 -10px 40px rgba(0,0,0,.18); }
+  .tutor.open { transform: none; }
+  .tutor-fab { display: inline-flex; position: fixed; right: 16px; bottom: 16px; z-index: 41; box-shadow: 0 8px 24px rgba(31,95,255,.35); }
+  .tutor.open ~ .tutor-fab, .tutor-fab[aria-expanded="true"] { bottom: calc(78vh + 12px); }
+}
 .chat .you { margin: 0 0 6px auto; width: fit-content; max-width: 80%; background: var(--ink); color: #fff; padding: 10px 14px; border-radius: 16px 16px 4px 16px; font-weight: 600; }
 .chat .bot { max-width: 86%; background: var(--soft); border: 1px solid var(--rule); padding: 12px 16px; border-radius: 16px 16px 16px 4px; }
 .chat .bot p { margin: 0; }
@@ -201,8 +216,8 @@ button { cursor: pointer; }
 .ask-form { display: flex; gap: 8px; }
 .ask-form input { flex: 1; min-width: 0; border: 1.5px solid var(--rule); border-radius: 999px; padding: 11px 18px; outline: none; background: var(--paper); }
 .ask-form input:focus { border-color: var(--blue); }
-.sugg { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
-.sugg button { border: 1.5px dashed var(--rule); background: none; border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: 15px; text-align: left; }
+.sugg { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; max-height: 132px; overflow-y: auto; }
+.sugg button { border: 1.5px dashed var(--rule); background: none; border-radius: 12px; padding: 6px 12px; font-weight: 600; font-size: 14px; text-align: left; }
 .sugg button:hover { border-color: var(--blue); color: var(--blue); }
 
 /* states */
@@ -410,6 +425,8 @@ function openTopic(q, goal, tab) {
 
 function renderTopic() {
   if (!T) return;
+  const qEl = document.getElementById('ask-q');
+  const draft = qEl ? qEl.value : '', hadFocus = !!(qEl && document.activeElement === qEl);
   const idx = TABS.findIndex(t => t.id === T.tab);
   const status = T.loading
     ? `<span><span class="live-dot wait"></span>Searching live: ${T.items.length} sources so far</span>`
@@ -424,6 +441,7 @@ function renderTopic() {
         <button class="btn ghost small" id="refresh">Refresh sources</button>
       </div>
     </div>
+    <div class="topic-layout"><div class="topic-main">
     <nav class="stations" aria-label="Topic sections">
       ${TABS.map((t, i) => `<a class="station ${i < idx ? 'done' : ''}" href="${topicHash(T.q, T.goal, t.id)}" ${i === idx ? 'aria-current="page"' : ''}>
         <span class="dot">${i + 1}</span><span class="name">${t.name}</span><span class="hint">${t.hint}</span></a>`).join('')}
@@ -432,14 +450,20 @@ function renderTopic() {
     <div class="pager">
       ${idx > 0 ? `<a class="btn ghost" href="${topicHash(T.q, T.goal, TABS[idx - 1].id)}">Back to ${TABS[idx - 1].name.toLowerCase()}</a>` : '<span></span>'}
       ${idx < TABS.length - 1 ? `<a class="btn blue" href="${topicHash(T.q, T.goal, TABS[idx + 1].id)}">Next: ${TABS[idx + 1].name.toLowerCase()}</a>` : `<a class="btn ghost" href="#/routes">See all my routes</a>`}
-    </div>`;
+    </div></div>
+    <aside class="tutor ${ui.tutorOpen ? 'open' : ''}" id="tutor" aria-label="Tutor"></aside></div>
+    <button class="tutor-fab btn blue" id="tutor-fab" aria-controls="tutor" aria-expanded="${!!ui.tutorOpen}">Ask the tutor</button>`;
   $('#goal-sel').addEventListener('change', e => go(topicHash(T.q, e.target.value, T.tab)));
   $('#share').addEventListener('click', async () => { try { await navigator.clipboard.writeText(location.href); toast('Link copied'); } catch (e) { prompt('Copy this link', location.href); } });
   $('#refresh').addEventListener('click', () => { store.del(keyOf(T.q, T.goal)); const q = T.q, g = T.goal, tab = T.tab; T = null; openTopic(q, g, tab); });
   ({ overview: vOverview, sources: vSources, route: vRoute, quiz: vQuiz })[T.tab]();
+  renderTutor();
+  const nq = $('#ask-q'); if (nq) { nq.value = draft; if (hadFocus) nq.focus({ preventScroll: true }); }
+  $('#tutor-fab').addEventListener('click', () => { ui.tutorOpen = !ui.tutorOpen; $('#tutor').classList.toggle('open', ui.tutorOpen); $('#tutor-fab').setAttribute('aria-expanded', ui.tutorOpen); $('#tutor-fab').textContent = ui.tutorOpen ? 'Close tutor' : 'Ask the tutor'; if (ui.tutorOpen) { const q = $('#ask-q'); if (q) q.focus(); } });
 }
 function rerender(only) { if (!T) return; if (only && T.tab !== only) { renderHeadOnly(); return; } renderTopic(); }
 function renderHeadOnly() {
+  renderTutorIfIdle();
   const m = document.querySelector('.topic-head .meta span');
   if (m) m.innerHTML = T.loading ? `<span class="live-dot wait"></span>Searching live: ${T.items.length} sources so far` : `<span class="live-dot"></span>${T.items.length} sources found live${T.took ? ' in ' + T.took + ' s' : ''}`;
 }
@@ -458,7 +482,7 @@ async function fetchSources(t) {
     } catch (e) {}
     done++;
     if (done === ORDER.length) { t.loading = false; t.took = ((performance.now() - t0) / 1000).toFixed(1); }
-    if (T === t) rerender(t.tab === 'sources' || (t.tab === 'overview' && !(document.activeElement && document.activeElement.id === 'ask-q')) ? null : 'x');
+    if (T === t) rerender(t.tab === 'sources' || t.tab === 'overview' ? null : 'x');
     if (done === ORDER.length) { if (t.pathFailed) fallbackPath(t); if (T === t) { rerender(); save(); } }
   }));
 }
@@ -513,21 +537,25 @@ function vOverview() {
       <h2 class="section-h">Start with these</h2>
       ${picks.length ? `<ul class="picks">${picks.map(i => `<li class="pick"><span class="bar6" style="background:${LINES[SRC[i.source].line].color}"></span><div>
         <a href="${attr(i.url)}" target="_blank" rel="noopener">${i.title}</a><p>Best ${LINES[SRC[i.source].line].label.toLowerCase().replace(/s$/, '')} from ${SRC[i.source].name}</p></div></li>`).join('')}</ul>` : (T.loading ? skel(56, 4) : emptySources())}
-    </div></div>
-    ${askPanel()}`;
-  bindAsk();
+    </div></div>`;
 }
 
 // ------------------------------------------------------------------ tutor
+function renderTutorIfIdle() { const q = $('#ask-q'); if (!q || (document.activeElement !== q && !q.value)) renderTutor(); }
 function askSources() { return T.items.filter(i => i.group !== 'Metadata-only Leads' && i.relevance >= 0.5).slice(0, 12); }
+function renderTutor() {
+  const el = $('#tutor'); if (!el || !T) return;
+  el.innerHTML = askPanel();
+  bindAsk();
+  const c = el.querySelector('.chat-scroll'); if (c) c.scrollTop = c.scrollHeight;
+}
 function askPanel() {
   const qs = (T.path && T.path.questions) || [];
   const last = T.chat[T.chat.length - 1];
   const sugg = last && last.followUp ? [last.followUp] : qs.filter(q => !T.chat.some(c => c.q === q));
-  return `<div class="panel ask" id="ask">
-    <h2 class="section-h">Ask about ${attr(T.q)}</h2>
-    <p class="ask-sub">Answers come from the sources KnowAhead found, with numbers that link to each one.</p>
-    ${T.chat.length ? `<ol class="chat">${T.chat.map(c => `<li><p class="you">${attr(c.q)}</p>${c.loading ? `<div class="skel" style="height:60px"></div>` : c.err ? `<p class="bot err">${c.err}</p>` : `<div class="bot">${cite(c.a, c.srcs)}</div>`}</li>`).join('')}</ol>` : ''}
+  return `<div class="ask" id="ask">
+    <div class="tutor-head"><h2>Tutor</h2><p class="ask-sub">Ask anything about ${attr(T.q)}. Answers use the sources found, with numbers that link to each one.</p></div>
+    <div class="chat-scroll">${T.chat.length ? `<ol class="chat">${T.chat.map(c => `<li><p class="you">${attr(c.q)}</p>${c.loading ? `<div class="skel" style="height:60px"></div>` : c.err ? `<p class="bot err">${c.err}</p>` : `<div class="bot">${cite(c.a, c.srcs)}</div>`}</li>`).join('')}</ol>` : `<p class="chat-empty">${T.items.length ? 'Pick a question below or type your own.' : 'The tutor is ready once the first sources arrive.'}</p>`}</div>
     <form class="ask-form" id="ask-form">
       <label class="sr" for="ask-q">Your question</label>
       <input id="ask-q" placeholder="Ask a question in your own words" autocomplete="off" ${T.items.length ? '' : 'disabled'} />
@@ -551,7 +579,7 @@ async function ask(question) {
   question = String(question || '').trim(); if (!question || !T) return;
   const t = T, srcs = askSources().map(i => ({ title: i.title, summary: i.summary, url: i.url }));
   const c = { q: question, loading: true, srcs };
-  t.chat.push(c); vOverview(); $('#ask').scrollIntoView({ block: 'end', behavior: 'smooth' });
+  t.chat.push(c); renderTutor();
   try {
     const r = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: t.q, question, sources: srcs }) });
     const d = await r.json();
@@ -559,7 +587,7 @@ async function ask(question) {
     c.a = d.answer; c.followUp = d.followUp;
   } catch (e) { c.err = 'The answer could not load. Ask again in a few seconds.'; }
   c.loading = false;
-  if (T === t) { save(); if (T.tab === 'overview') { vOverview(); const q = $('#ask-q'); if (q) q.focus({ preventScroll: true }); } }
+  if (T === t) { save(); renderTutor(); const q = $('#ask-q'); if (q && window.innerWidth > 980) q.focus({ preventScroll: true }); }
 }
 function emptySources() { return `<div class="empty"><strong>No sources found</strong>Try a broader or more common name for the topic.</div>`; }
 
