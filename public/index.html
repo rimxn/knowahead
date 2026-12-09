@@ -189,6 +189,22 @@ button { cursor: pointer; }
 .feedback.ok { color: #00714C; } .feedback.no { color: var(--bad); }
 .score-big { font-size: 84px; font-weight: 900; letter-spacing: -.04em; line-height: 1; margin: 6px 0; }
 
+/* tutor */
+.ask { margin-top: 22px; }
+.ask-sub { margin: -6px 0 16px; color: var(--muted); }
+.chat { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 14px; }
+.chat .you { margin: 0 0 6px auto; width: fit-content; max-width: 80%; background: var(--ink); color: #fff; padding: 10px 14px; border-radius: 16px 16px 4px 16px; font-weight: 600; }
+.chat .bot { max-width: 86%; background: var(--soft); border: 1px solid var(--rule); padding: 12px 16px; border-radius: 16px 16px 16px 4px; }
+.chat .bot p { margin: 0; }
+.chat .err { color: var(--bad); }
+.cite { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; margin: 0 2px; border-radius: 6px; background: var(--blue); color: #fff; font-size: 12px; font-weight: 800; text-decoration: none; vertical-align: 2px; }
+.ask-form { display: flex; gap: 8px; }
+.ask-form input { flex: 1; min-width: 0; border: 1.5px solid var(--rule); border-radius: 999px; padding: 11px 18px; outline: none; background: var(--paper); }
+.ask-form input:focus { border-color: var(--blue); }
+.sugg { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+.sugg button { border: 1.5px dashed var(--rule); background: none; border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: 15px; text-align: left; }
+.sugg button:hover { border-color: var(--blue); color: var(--blue); }
+
 /* states */
 .skel { background: linear-gradient(90deg, #EEF2F3, #E2E9EC, #EEF2F3); background-size: 200% 100%; animation: sk 1.2s infinite; border-radius: var(--r-md); }
 @keyframes sk { from { background-position: 200% 0; } to { background-position: -200% 0; } }
@@ -282,7 +298,7 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 function updateCount() { $('#route-count').textContent = Object.keys(store.all()).length; }
 function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
 function topicHash(q, goal, tab) { return '#/t/' + goal + '/' + encodeURIComponent(q) + '/' + (tab || 'overview'); }
-function save() { if (T) store.put(keyOf(T.q, T.goal), { q: T.q, goal: T.goal, items: T.items, path: T.path, done: [...T.done], best: T.best, ts: Date.now(), took: T.took }); }
+function save() { if (T) store.put(keyOf(T.q, T.goal), { q: T.q, goal: T.goal, items: T.items, path: T.path, done: [...T.done], best: T.best, chat: (T.chat || []).filter(c => c.a), ts: Date.now(), took: T.took }); }
 
 // ------------------------------------------------------------------ router
 window.addEventListener('hashchange', route);
@@ -379,11 +395,11 @@ function openTopic(q, goal, tab) {
     const cached = store.get(k);
     ui.filter = 'all'; ui.open = new Set(); ui.quizAt = 0; ui.quizPicks = {};
     if (cached && cached.items && cached.items.length) {
-      T = { q, goal, items: cached.items, path: cached.path, done: new Set(cached.done || []), best: cached.best, loading: false, pathLoading: !cached.path, took: cached.took, seq: 0 };
-      if (!cached.path) buildPath(T);
+      T = { q, goal, items: cached.items, path: cached.path && !cached.path.failed ? cached.path : null, done: new Set(cached.done || []), best: cached.best, chat: cached.chat || [], loading: false, took: cached.took, seq: 0 };
+      if (!T.path) buildPath(T);
     } else {
-      T = { q, goal, items: [], path: null, done: new Set(), best: null, loading: true, pathLoading: true, seq: 0 };
-      fetchSources(T);
+      T = { q, goal, items: [], path: null, done: new Set(), best: null, chat: [], loading: true, seq: 0 };
+      fetchSources(T); buildPath(T);
     }
   }
   T.tab = tab;
@@ -404,6 +420,7 @@ function renderTopic() {
       <div class="topic-tools">
         <label class="sr" for="goal-sel">Goal</label>
         <select id="goal-sel">${Object.entries(GOALS).map(([k, v]) => `<option value="${k}" ${k === T.goal ? 'selected' : ''}>${v}</option>`).join('')}</select>
+        <button class="btn ghost small" id="share">Copy link</button>
         <button class="btn ghost small" id="refresh">Refresh sources</button>
       </div>
     </div>
@@ -417,6 +434,7 @@ function renderTopic() {
       ${idx < TABS.length - 1 ? `<a class="btn blue" href="${topicHash(T.q, T.goal, TABS[idx + 1].id)}">Next: ${TABS[idx + 1].name.toLowerCase()}</a>` : `<a class="btn ghost" href="#/routes">See all my routes</a>`}
     </div>`;
   $('#goal-sel').addEventListener('change', e => go(topicHash(T.q, e.target.value, T.tab)));
+  $('#share').addEventListener('click', async () => { try { await navigator.clipboard.writeText(location.href); toast('Link copied'); } catch (e) { prompt('Copy this link', location.href); } });
   $('#refresh').addEventListener('click', () => { store.del(keyOf(T.q, T.goal)); const q = T.q, g = T.goal, tab = T.tab; T = null; openTopic(q, g, tab); });
   ({ overview: vOverview, sources: vSources, route: vRoute, quiz: vQuiz })[T.tab]();
 }
@@ -429,7 +447,7 @@ function renderHeadOnly() {
 // ------------------------------------------------------------------ fetching
 async function fetchSources(t) {
   const seq = ++t.seq, t0 = performance.now();
-  let done = 0, pathStarted = false;
+  let done = 0;
   await Promise.all(ORDER.map(async src => {
     try {
       const r = await fetch('/api/search?q=' + encodeURIComponent(t.q) + '&goal=' + t.goal + '&sources=' + src);
@@ -440,28 +458,26 @@ async function fetchSources(t) {
     } catch (e) {}
     done++;
     if (done === ORDER.length) { t.loading = false; t.took = ((performance.now() - t0) / 1000).toFixed(1); }
-    if (!pathStarted && (done >= 4 || done === ORDER.length) && t.items.length) { pathStarted = true; buildPath(t); }
-    if (T === t) rerender(t.tab === 'sources' || t.tab === 'overview' ? null : 'x');
-    if (done === ORDER.length) { if (!t.items.length) t.pathLoading = false; if (T === t) { rerender(); save(); } }
+    if (T === t) rerender(t.tab === 'sources' || (t.tab === 'overview' && !(document.activeElement && document.activeElement.id === 'ask-q')) ? null : 'x');
+    if (done === ORDER.length) { if (t.pathFailed) fallbackPath(t); if (T === t) { rerender(); save(); } }
   }));
 }
 async function buildPath(t) {
-  t.pathLoading = true;
-  const pick = t.items.filter(i => i.group !== 'Metadata-only Leads' && i.relevance >= 0.5).slice(0, 14);
-  t.pathPick = pick;
+  const url = '/api/path?q=' + encodeURIComponent(t.q) + '&goal=' + t.goal;
+  const once = async () => { const r = await fetch(url); const d = await r.json(); if (!r.ok || !d.steps || !d.steps.length) throw 0; return d; };
   try {
-    const r = await fetch('/api/path', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-      topic: t.q, goal: t.goal, sources: pick.map(i => ({ kind: LINES[SRC[i.source].line].label + ' / ' + SRC[i.source].name, title: plain(i.title), summary: plain(i.summary) })) }) });
-    const d = await r.json();
-    if (!r.ok || !d.steps || !d.steps.length) throw 0;
-    d.steps.forEach(s => { const it = pick[s.source]; s.url = it ? it.url : null; s.srcTitle = it ? it.title : null; s.srcKind = it ? it.source : null; });
-    t.path = d;
+    try { t.path = await once(); } catch (e) { await new Promise(ok => setTimeout(ok, 2500)); if (T !== t) return; t.path = await once(); }
   } catch (e) {
-    t.path = { failed: true, overview: '', terms: [], summary: 'A simple route from the top sources (AI was busy).', quiz: [],
-      steps: pick.slice(0, 4).map(i => ({ title: LINES[SRC[i.source].line].label.replace(/s$/, '') + ': ' + i.title, why: i.whyByGoal[t.goal] || '', task: i.inspector.howToUse, url: i.url, srcTitle: i.title, srcKind: i.source })) };
+    t.pathFailed = true;
+    if (!t.loading) fallbackPath(t);
   }
-  t.pathLoading = false;
   if (T === t) { rerender(); save(); }
+}
+function fallbackPath(t) {
+  if (t.path) return;
+  const pick = t.items.filter(i => i.group !== 'Metadata-only Leads' && i.relevance >= 0.5);
+  t.path = { failed: true, overview: '', terms: [], questions: [], summary: 'AI is busy, so this is a simple route from the top sources. Press Refresh sources to try again.', quiz: [],
+    steps: pick.slice(0, 4).map(i => ({ title: LINES[SRC[i.source].line].label.replace(/s$/, '') + ': ' + plain(i.title).replace(/</g, '&lt;'), why: i.whyByGoal[t.goal] || '', task: i.inspector.howToUse, url: i.url, srcTitle: i.title, srcKind: i.source })) };
 }
 async function explain(id) {
   const i = T.items.find(x => x.id === id); if (!i) return;
@@ -497,7 +513,53 @@ function vOverview() {
       <h2 class="section-h">Start with these</h2>
       ${picks.length ? `<ul class="picks">${picks.map(i => `<li class="pick"><span class="bar6" style="background:${LINES[SRC[i.source].line].color}"></span><div>
         <a href="${attr(i.url)}" target="_blank" rel="noopener">${i.title}</a><p>Best ${LINES[SRC[i.source].line].label.toLowerCase().replace(/s$/, '')} from ${SRC[i.source].name}</p></div></li>`).join('')}</ul>` : (T.loading ? skel(56, 4) : emptySources())}
-    </div></div>`;
+    </div></div>
+    ${askPanel()}`;
+  bindAsk();
+}
+
+// ------------------------------------------------------------------ tutor
+function askSources() { return T.items.filter(i => i.group !== 'Metadata-only Leads' && i.relevance >= 0.5).slice(0, 12); }
+function askPanel() {
+  const qs = (T.path && T.path.questions) || [];
+  const last = T.chat[T.chat.length - 1];
+  const sugg = last && last.followUp ? [last.followUp] : qs.filter(q => !T.chat.some(c => c.q === q));
+  return `<div class="panel ask" id="ask">
+    <h2 class="section-h">Ask about ${attr(T.q)}</h2>
+    <p class="ask-sub">Answers come from the sources KnowAhead found, with numbers that link to each one.</p>
+    ${T.chat.length ? `<ol class="chat">${T.chat.map(c => `<li><p class="you">${attr(c.q)}</p>${c.loading ? `<div class="skel" style="height:60px"></div>` : c.err ? `<p class="bot err">${c.err}</p>` : `<div class="bot">${cite(c.a, c.srcs)}</div>`}</li>`).join('')}</ol>` : ''}
+    <form class="ask-form" id="ask-form">
+      <label class="sr" for="ask-q">Your question</label>
+      <input id="ask-q" placeholder="Ask a question in your own words" autocomplete="off" ${T.items.length ? '' : 'disabled'} />
+      <button class="btn blue" ${T.items.length ? '' : 'disabled'}>Ask</button>
+    </form>
+    ${sugg.length ? `<div class="sugg">${sugg.map(q => `<button type="button" data-ask="${attr(q)}">${q}</button>`).join('')}</div>` : ''}
+  </div>`;
+}
+function cite(text, srcs) {
+  return '<p>' + String(text).replace(/\[(\d+(?:\s*,\s*\d+)*)\]/g, (m, nums) => nums.split(',').map(n => {
+    const s = srcs[+n.trim() - 1];
+    return s ? `<a class="cite" href="${attr(s.url)}" target="_blank" rel="noopener" title="${attr(plain(s.title))}">${n.trim()}</a>` : '';
+  }).join('')) + '</p>';
+}
+function bindAsk() {
+  const f = $('#ask-form'); if (!f) return;
+  f.addEventListener('submit', e => { e.preventDefault(); ask($('#ask-q').value); });
+  document.querySelectorAll('[data-ask]').forEach(b => b.addEventListener('click', () => ask(b.dataset.ask)));
+}
+async function ask(question) {
+  question = String(question || '').trim(); if (!question || !T) return;
+  const t = T, srcs = askSources().map(i => ({ title: i.title, summary: i.summary, url: i.url }));
+  const c = { q: question, loading: true, srcs };
+  t.chat.push(c); vOverview(); $('#ask').scrollIntoView({ block: 'end', behavior: 'smooth' });
+  try {
+    const r = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ topic: t.q, question, sources: srcs }) });
+    const d = await r.json();
+    if (!r.ok || !d.answer) throw 0;
+    c.a = d.answer; c.followUp = d.followUp;
+  } catch (e) { c.err = 'The answer could not load. Ask again in a few seconds.'; }
+  c.loading = false;
+  if (T === t) { save(); if (T.tab === 'overview') { vOverview(); const q = $('#ask-q'); if (q) q.focus({ preventScroll: true }); } }
 }
 function emptySources() { return `<div class="empty"><strong>No sources found</strong>Try a broader or more common name for the topic.</div>`; }
 

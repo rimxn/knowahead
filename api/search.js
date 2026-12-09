@@ -159,14 +159,8 @@ function inspector(item, q) {
   };
 }
 
-module.exports = async (req, res) => {
-  const q = String(req.query.q || '').trim().slice(0, 120);
-  const goal = GOAL_PRIORITY[req.query.goal] ? req.query.goal : 'basics';
-  if (!q) return res.status(400).json({ error: 'q required' });
-
-  const want = String(req.query.sources || '').split(',').filter((k) => PROVIDERS[k]);
-  const keys = want.length ? want : Object.keys(PROVIDERS);
-  const started = Date.now();
+async function searchAll(q, goal, keys) {
+  keys = keys && keys.length ? keys : Object.keys(PROVIDERS);
   const settled = await Promise.allSettled(keys.map((k) => PROVIDERS[k](q).then((items) => ({ k, items }))));
   const status = {};
   let items = [];
@@ -187,13 +181,25 @@ module.exports = async (req, res) => {
     const group = !it.hasAbstract ? 'Metadata-only Leads' : relevance >= 0.5 && score >= 5 ? 'Recommended Sources' : 'Additional Context';
     const base = { ...it, difficulty };
     return {
-      id: 'live-' + it.source + '-' + idx + '-' + Buffer.from(it.url).toString('base64').replace(/[^a-zA-Z0-9]/g, '').slice(-8), live: true, source: it.source, difficulty, resourceType: it.resourceType, group,
-      topics: [q.toLowerCase(), ...(it.topicsRaw || [])], title: esc(it.title), domain: esc(it.domain), meta: esc(it.meta), summary: esc(it.summary),
+      id: 'live-' + it.source + '-' + Buffer.from(it.url).toString('base64').replace(/[^a-zA-Z0-9]/g, '').slice(-12), live: true, source: it.source, difficulty, resourceType: it.resourceType, group,
+      title: esc(it.title), domain: esc(it.domain), meta: esc(it.meta), summary: esc(it.summary),
       whyByGoal: why(base, goal, esc(q)), inspector: Object.fromEntries(Object.entries(inspector(base, esc(q))).map(([k, v]) => [k, k === 'covers' ? esc(v) : v])),
       url: it.url, score: Math.round(score * 100) / 100, relevance,
     };
   }).filter((it) => it.relevance > 0 || it.source === 'guides').sort((a, b) => b.score - a.score);
+  return { status, items };
+}
 
-  res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=3600');
+module.exports = async (req, res) => {
+  const q = String(req.query.q || '').trim().toLowerCase().slice(0, 120);
+  const goal = GOAL_PRIORITY[req.query.goal] ? req.query.goal : 'basics';
+  if (!q) return res.status(400).json({ error: 'q required' });
+  const keys = String(req.query.sources || '').split(',').filter((k) => PROVIDERS[k]);
+  const started = Date.now();
+  const { status, items } = await searchAll(q, goal, keys);
+  const failed = Object.values(status).includes('error');
+  res.setHeader('Cache-Control', failed ? 'no-store' : 's-maxage=86400, stale-while-revalidate=604800');
   res.status(200).json({ q, goal, ms: Date.now() - started, status, count: items.length, items });
 };
+module.exports.searchAll = searchAll;
+module.exports.GOAL_PRIORITY = GOAL_PRIORITY;
