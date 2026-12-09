@@ -90,11 +90,23 @@ async function hn(q) {
 }
 
 async function guides(q) {
-  const d = await getJSON('https://en.wikipedia.org/w/rest.php/v1/search/page?limit=3&q=' + encodeURIComponent(q));
-  const pages = d.pages || [];
-  await Promise.all(pages.map(async (p) => {
-    try { const sm = await getJSON('https://en.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(p.key)); if (sm.extract) p.excerpt = sm.extract; p.description = ''; } catch (e) {}
-  }));
+  const STOP = /\b(tutorials?|beginners?|for|learn(ing)?|guides?|introduction|intro|basics|how|to|the|a|an|course)\b/gi;
+  const core = q.replace(STOP, ' ').replace(/\s+/g, ' ').trim() || q;
+  const words = core.toLowerCase().split(' ').filter((w) => w.length > 2);
+  const d = await getJSON('https://en.wikipedia.org/w/rest.php/v1/search/page?limit=5&q=' + encodeURIComponent(core));
+  const OFF = /(song|album|film|band|comed|novel|television|tv series|genus|species|snake|surname|given name|disambiguation|footballer|singer|rapper|video game|troupe)/i;
+  const TECH = /(software|programming|computing|computer|algorithm|learning|data|network|framework|library|language|protocol|database|model|engineering|web|cloud)/i;
+  const pages = (d.pages || [])
+    .filter((p) => words.some((w) => (p.title + ' ' + (p.description || '')).toLowerCase().includes(w)) && !OFF.test(p.description || ''))
+    .sort((a, b) => (TECH.test(b.title + ' ' + (b.description || '')) ? 1 : 0) - (TECH.test(a.title + ' ' + (a.description || '')) ? 1 : 0))
+    .slice(0, 3);
+  if (!pages.length) return [];
+  try {
+    const ex = await getJSON('https://en.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&exsentences=3&redirects=1&format=json&titles=' + encodeURIComponent(pages.map((p) => p.title).join('|')));
+    const byTitle = {};
+    Object.values(ex.query?.pages || {}).forEach((pg) => { if (pg.extract) byTitle[pg.title] = pg.extract; });
+    pages.forEach((p) => { if (byTitle[p.title]) { p.excerpt = byTitle[p.title]; p.description = ''; } });
+  } catch (e) {}
   return pages.map((p) => ({
     source: 'guides', title: p.title + ' — overview', url: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(p.key), domain: 'en.wikipedia.org',
     meta: 'Encyclopedia overview', summary: clip(p.excerpt + (p.description ? ' — ' + p.description : '')),
